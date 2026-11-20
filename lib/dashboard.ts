@@ -6,13 +6,15 @@ import { workingVersionOf } from "@/lib/articles/shared";
 import { getProfile, type Profile } from "@/lib/profile";
 import { ADMIN_TIME_ZONE } from "@/lib/validation/article";
 import { profileDetailsSchema, type ProfileDetailsField } from "@/lib/validation/profile";
+import { dateOfDay, keyOfStoredDay, lastDays } from "@/lib/visits/days";
 
 // Données du tableau de bord (étape 15, E58). Lectures seules, uniquement sur
 // la base : aucun appel réseau. Les compteurs sont de simples requêtes de
 // comptage (aucune ligne chargée) ; la liste des articles à reprendre est
 // limitée à `PENDING_ARTICLES_LIMIT` lignes. Étape 18 (E60) : publications par
 // mois (d'après `publishedAt`) et projets récents, pour le graphique et le bloc
-// « Projets récents » ; aucune donnée inventée.
+// « Projets récents » ; aucune donnée inventée. Statistiques de visites :
+// compteurs agrégés par page et par jour (`page_views`), sans donnée personnelle.
 
 /** Nombre maximal d'articles listés (brouillons et modifications en attente). */
 export const PENDING_ARTICLES_LIMIT = 10;
@@ -22,6 +24,15 @@ export const PUBLICATION_MONTHS = 6;
 
 /** Nombre de projets du bloc « Projets récents ». */
 export const RECENT_PROJECTS_LIMIT = 3;
+
+/** Nombre de jours du graphique des visites et de la grande période, jour en cours compris. */
+export const VISIT_DAYS = 30;
+
+/** Petite période des visites, jour en cours compris. */
+export const VISIT_SHORT_DAYS = 7;
+
+/** Nombre de pages du bloc « Pages les plus lues ». */
+export const TOP_PAGES_LIMIT = 5;
 
 export type DashboardCounts = {
   /** Articles en ligne (ceux qui ont des modifications en attente comprises). */
@@ -65,6 +76,37 @@ export type RecentProject = {
   technologies: string[];
 };
 
+/** Une ligne de `page_views` : vues d'un chemin un jour donné (minuit UTC). */
+export type PageViewRow = { path: string; day: Date; views: number };
+
+export type VisitPeriod = {
+  /** Nombre de jours de la période, jour en cours compris. */
+  days: number;
+  total: number;
+  /**
+   * Variation en pourcentage (arrondie) par rapport à la période précédente
+   * de même durée, ou `null` si cette période n'est pas réelle : premier jour
+   * compté postérieur à son début, ou aucune visite pendant celle-ci.
+   */
+  change: number | null;
+};
+
+/** Un jour du graphique : clé `AAAA-MM-JJ` (fuseau de l'admin) et nombre de vues. */
+export type DayCount = { day: string; count: number };
+
+export type TopPage = { path: string; views: number };
+
+export type VisitStats = {
+  /** Aucune vue sur les `VISIT_DAYS` derniers jours. */
+  empty: boolean;
+  short: VisitPeriod;
+  long: VisitPeriod;
+  /** `VISIT_DAYS` jours, du plus ancien au jour en cours. */
+  daily: DayCount[];
+  /** Au plus `TOP_PAGES_LIMIT` chemins, les plus vus sur `VISIT_DAYS` jours d'abord. */
+  topPages: TopPage[];
+};
+
 export type Dashboard = {
   counts: DashboardCounts;
   /** Au plus `PENDING_ARTICLES_LIMIT` articles, les plus récemment modifiés d'abord. */
@@ -78,6 +120,7 @@ export type Dashboard = {
   recentProjects: RecentProject[];
   /** Aucun contenu : ni article, ni projet, ni formation, ni compétence, ni technologie. */
   empty: boolean;
+  visits: VisitStats;
 };
 
 const requiredProfileSchema = profileDetailsSchema.pick({
@@ -144,6 +187,56 @@ export function countPerMonth(dates: Date[], now: Date, months: number = PUBLICA
   return [...counts].map(([month, count]) => ({ month, count }));
 }
 
+/**
+ * Période des `days` derniers jours, et sa variation par rapport aux `days`
+ * jours précédents, seulement si ceux-ci ont été réellement comptés : le
+ * premier jour enregistré (`firstDay`) est au plus tard le premier jour de la
+ * période précédente, et celle-ci compte au moins une vue (sinon la variation
+ * serait infinie ou trompeuse). Aucune variation n'est inventée.
+ */
+function visitPeriod(byDay: Map<string, number>, keys: string[], days: number, firstDay: string | null): VisitPeriod {
+  const sum = (slice: string[]) => slice.reduce((total, key) => total + (byDay.get(key) ?? 0), 0);
+  const current = keys.slice(-days);
+  const previous = keys.slice(-2 * days, -days);
+  const total = sum(current);
+  const previousTotal = sum(previous);
+  const real = firstDay !== null && previous.length === days && firstDay <= previous[0] && previousTotal > 0;
+  return { days, total, change: real ? Math.round(((total - previousTotal) / previousTotal) * 100) : null };
+}
+
+/**
+ * Statistiques de visites du tableau de bord, d'après les lignes de
+ * `page_views` des `2 × VISIT_DAYS` derniers jours (les lignes plus anciennes
+ * sont ignorées) et le premier jour jamais enregistré (`firstDay`, ou `null`
+ * si la table est vide).
+ */
+export function summarizeVisits(rows: PageViewRow[], firstDay: Date | null, now: Date): VisitStats {
+  const keys = lastDays(now, 2 * VISIT_DAYS);
+  const window = new Set(keys);
+  const recent = new Set(keys.slice(-VISIT_DAYS));
+  const byDay = new Map<string, number>();
+  const byPath = new Map<string, number>();
+  for (const row of rows) {
+    const key = keyOfStoredDay(row.day);
+    if (!window.has(key)) continue;
+    byDay.set(key, (byDay.get(key) ?? 0) + row.views);
+    if (recent.has(key)) byPath.set(row.path, (byPath.get(row.path) ?? 0) + row.views);
+  }
+  const first = firstDay ? keyOfStoredDay(firstDay) : null;
+  const long = visitPeriod(byDay, keys, VISIT_DAYS, first);
+  return {
+    empty: long.total === 0,
+    short: visitPeriod(byDay, keys, VISIT_SHORT_DAYS, first),
+    long,
+    daily: keys.slice(-VISIT_DAYS).map((day) => ({ day, count: byDay.get(day) ?? 0 })),
+    topPages: [...byPath]
+      .filter(([, views]) => views > 0)
+      .sort(([pathA, viewsA], [pathB, viewsB]) => viewsB - viewsA || (pathA < pathB ? -1 : 1))
+      .slice(0, TOP_PAGES_LIMIT)
+      .map(([path, views]) => ({ path, views })),
+  };
+}
+
 /** Articles à reprendre : jamais publiés, ou publiés avec une version de travail non publiée (`pending`). */
 const PENDING_WHERE = { OR: [{ status: "DRAFT" as const }, { draftVersionId: { not: null } }] };
 
@@ -182,6 +275,8 @@ export async function getDashboard(now: Date = new Date()): Promise<Dashboard> {
     profile,
     publishedRows,
     projectRows,
+    visitRows,
+    firstVisit,
   ] = await Promise.all([
     db.article.count({ where: { status: "PUBLISHED" } }),
     db.article.count({ where: { status: "DRAFT" } }),
@@ -217,6 +312,12 @@ export async function getDashboard(now: Date = new Date()): Promise<Dashboard> {
         technologies: { select: { name: true }, orderBy: [{ position: "asc" }, { id: "asc" }] },
       },
     }),
+    // Au plus une ligne par page publique et par jour, sur 60 jours.
+    db.pageView.findMany({
+      where: { day: { gte: dateOfDay(lastDays(now, 2 * VISIT_DAYS)[0]) } },
+      select: { path: true, day: true, views: true },
+    }),
+    db.pageView.findFirst({ orderBy: [{ day: "asc" }], select: { day: true } }),
   ]);
 
   const counts: DashboardCounts = {
@@ -247,5 +348,6 @@ export async function getDashboard(now: Date = new Date()): Promise<Dashboard> {
       technologies: project.technologies.map((technology) => technology.name),
     })),
     empty: isDashboardEmpty(counts),
+    visits: summarizeVisits(visitRows, firstVisit?.day ?? null, now),
   };
 }

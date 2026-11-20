@@ -1,6 +1,5 @@
 // Garde-fou des scripts qui écrivent en base hors de l'application : seed
-// (`prisma/seed.ts`) et import des contenus (`scripts/import-public-content.ts`),
-// décision E68.
+// (`prisma/seed.ts`), décision E68.
 //
 // Sans l'option explicite `--confirm-production`, un script refuse de tourner
 // si `APP_ENV=production` ou si `DATABASE_URL` ne désigne pas une base locale.

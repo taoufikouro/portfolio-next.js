@@ -1,6 +1,6 @@
 // Doublures pour les tests Vitest (étapes 7 à 14).
 //
-// - `fakeDb` : base en mémoire qui imite le sous-ensemble du client Prisma
+// - `fakeDb` : base en mémoire (compteurs de visites `pageViews` compris) qui imite le sous-ensemble du client Prisma
 //   utilisé par `lib/auth/` (administrateurs, sessions, tentatives, jetons des
 //   liens), `lib/skills.ts` et `lib/educations.ts` (compétences, formations et
 //   leurs liens). Les options `select` sont ignorées : les lignes sont
@@ -46,6 +46,9 @@ export type FakeAuthToken = {
   usedAt: Date | null;
   createdAt: Date;
 };
+
+/** Compteur de visites : vues d'un chemin un jour donné (`day` à minuit UTC). */
+export type FakePageView = { id: string; path: string; day: Date; views: number };
 
 export type FakeSkill = { id: string; name: string; normalizedName: string };
 
@@ -283,6 +286,7 @@ function createFakeDb() {
   const authTokens: FakeAuthToken[] = [];
   const articles: FakeArticle[] = [];
   const articleVersions: FakeArticleVersion[] = [];
+  const pageViews: FakePageView[] = [];
 
   const withAdmin = (session: FakeSession) => {
     const admin = admins.find((candidate) => candidate.id === session.adminId);
@@ -472,7 +476,51 @@ function createFakeDb() {
 
   const findArticle = (where: Row | undefined) => articles.find((candidate) => matches(candidate, where));
 
+  type PageViewKey = { path_day: { path: string; day: Date } };
+  const findPageView = ({ path_day: key }: PageViewKey) =>
+    pageViews.find((row) => row.path === key.path && row.day.getTime() === key.day.getTime());
+
   const client = {
+    /** `select` ignoré ; `upsert` et `update` acceptent `{ views: { increment } }`, comme Prisma. */
+    pageView: {
+      async findMany({ where, orderBy }: { where?: Row; orderBy?: OrderBy } = {}) {
+        return sortRows(
+          pageViews.filter((row) => matches(row, where)),
+          orderBy,
+        ).map((row) => ({ ...row }));
+      },
+      async findFirst({ where, orderBy }: { where?: Row; orderBy?: OrderBy } = {}) {
+        const [first] = sortRows(
+          pageViews.filter((row) => matches(row, where)),
+          orderBy,
+        );
+        return first ? { ...first } : null;
+      },
+      async upsert({
+        where,
+        create,
+        update,
+      }: {
+        where: PageViewKey;
+        create: { path: string; day: Date; views: number };
+        update: { views: { increment: number } };
+      }) {
+        const existing = findPageView(where);
+        if (existing) {
+          existing.views += update.views.increment;
+          return { ...existing };
+        }
+        const row: FakePageView = { ...create, id: fakeId() };
+        pageViews.push(row);
+        return { ...row };
+      },
+      async update({ where, data }: { where: PageViewKey; data: { views: { increment: number } } }) {
+        const existing = findPageView(where);
+        if (!existing) throw prismaError("P2025", "compteur introuvable");
+        existing.views += data.views.increment;
+        return { ...existing };
+      },
+    },
     article: {
       async count({ where }: { where?: Row } = {}) {
         return articles.filter((candidate) => matches(candidate, where)).length;
@@ -951,6 +999,7 @@ function createFakeDb() {
     client,
     articles,
     articleVersions,
+    pageViews,
     admins,
     sessions,
     loginAttempts,
@@ -1185,6 +1234,7 @@ export const fakeGitHub = {
 };
 
 export function resetFakes() {
+  fakeDb.pageViews.length = 0;
   fakeDb.articles.length = 0;
   fakeDb.articleVersions.length = 0;
   fakeDb.calls.articleVersionWrites.length = 0;

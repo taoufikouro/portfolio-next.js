@@ -19,10 +19,11 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 11. [Scripts disponibles](#scripts-disponibles)
 12. [Tests et qualité](#tests-et-qualité)
 13. [Sécurité](#sécurité)
-14. [Charte visuelle](#charte-visuelle)
-15. [Mise en production](#mise-en-production)
-16. [Dépannage](#dépannage)
-17. [Licence et contact](#licence)
+14. [Statistiques de visites](#statistiques-de-visites)
+15. [Charte visuelle](#charte-visuelle)
+16. [Mise en production](#mise-en-production)
+17. [Dépannage](#dépannage)
+18. [Licence et contact](#licence)
 
 ---
 
@@ -69,7 +70,7 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 
 | Page | Ce qu'on y fait |
 | ---- | --------------- |
-| Tableau de bord | Comptes par type, articles publiés par mois, complétude du profil, derniers projets modifiés |
+| Tableau de bord | Comptes par type, articles publiés par mois, complétude du profil, derniers projets modifiés, visites des pages publiques (7 et 30 jours, par jour, pages les plus lues ; voir [Statistiques de visites](#statistiques-de-visites)) |
 | Profil | Identité, titre, bio, « À propos », liens GitHub et LinkedIn, photo, photo détourée, CV (lien ou PDF) |
 | Projets | Création, modification, ordre (monter / descendre), liens ordonnés, technologies, collaborateurs GitHub, image, publication avec confirmation |
 | Articles | Éditeur Markdown avec aperçu (même hauteur fixe que la zone d'écriture, 60 vh entre 288 et 640 px, défilement synchronisé dans les deux sens ; en onglets sous 1024 px) et enregistrement automatique, couverture, publication avec confirmation, abandon des modifications, suppression |
@@ -145,6 +146,7 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 ├── app/
 │   ├── layout.tsx                 # Racine (langue, favicon)
 │   ├── robots.ts, sitemap.ts      # SEO
+│   ├── api/visites/route.ts       # Compteur de visites (POST, écriture seule)
 │   ├── (site)/                    # Site public
 │   │   ├── layout.tsx, site.css   # Police Archivo, thème et mouvement du site
 │   │   ├── page.tsx               # Accueil en une page
@@ -166,6 +168,7 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 │   ├── public/                    # Lectures et règles du site public, invalidation du cache
 │   ├── storage/                   # Supabase Storage : règles, envoi, suppression, buckets
 │   ├── validation/                # Schémas Zod partagés (navigateur et serveur)
+│   ├── visits/                    # Compteur de visites : chemins comptés, jours, enregistrement
 │   ├── db.ts, env.ts, env-schema.ts, target-guard.ts
 │   └── profile.ts, projects.ts, educations.ts, skills.ts, technologies.ts, dashboard.ts, github.ts
 ├── prisma/
@@ -173,12 +176,9 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 │   ├── migrations/                # Migrations versionnées (jamais modifiées après création)
 │   └── seed.ts                    # Compte administrateur et profil vide
 ├── scripts/
-│   ├── import-public-content.ts   # Import des anciens contenus de data/
-│   ├── import-public-content/     # plan.ts (pur), run.ts (exécution), store.ts (Prisma), tests
 │   ├── setup-storage.ts           # Création des buckets
 │   ├── send-test-mail.ts          # E-mails de test en SMTP réel
 │   └── ts-resolve-hook.mjs        # Exécution des scripts TypeScript par Node 24 (alias @/ compris)
-├── data/                          # Anciens contenus (JSON, Markdown), lus seulement par l'import
 ├── public/
 │   ├── defaults/image.svg         # Image par défaut unique
 │   └── favicon.svg
@@ -205,6 +205,7 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 | `collaborators` | Collaborateurs GitHub (nom d'utilisateur, nom, avatar) ; liés aux projets |
 | `educations`, `skills` | Formations (dates au mois, moyenne sur 20, ordre) et compétences liées |
 | `articles`, `article_versions` | Article (statut, slug publié, dates) et ses deux versions au plus |
+| `page_views` | Compteur de visites : nombre de vues par chemin public et par jour (clé unique chemin + jour), aucune donnée personnelle |
 
 Conventions : modèles et champs en anglais, tables et colonnes en `snake_case`, dates en `timestamptz` (UTC), identifiants UUID v7. Toute modification du schéma passe par une nouvelle migration (`pnpm db:migrate`).
 
@@ -243,7 +244,7 @@ pnpm install
    pnpm db:seed
    ```
 
-   Le seed n'écrase jamais un compte existant. Pour remplir la base avec les anciens contenus, voir [Peupler la base](#peupler-la-base).
+   Le seed n'écrase jamais un compte existant. Voir [Peupler la base](#peupler-la-base).
 
 5. Lancer le projet :
 
@@ -302,7 +303,7 @@ Les variables sont validées au démarrage (`lib/env-schema.ts`). Une erreur nom
 
 ## Peupler la base
 
-Deux scripts remplissent la base : le **seed** (compte administrateur et profil vide) et l'**import** des anciens contenus de `data/` (profil, technologies, compétences, formations, projets, articles). Les deux sont relançables sans créer de doublon et ne modifient jamais un élément existant.
+Le **seed** crée le compte administrateur et un profil vide. Il est relançable sans créer de doublon et ne modifie jamais un élément existant. Les contenus (profil, technologies, compétences, formations, projets, articles) se saisissent ensuite depuis l'administration.
 
 ### En local (base `portfolio`)
 
@@ -311,32 +312,16 @@ Dans cet ordre, base locale démarrée :
 ```bash
 pnpm db:migrate                 # 1. schéma à jour
 pnpm db:seed                    # 2. compte administrateur (ADMIN_PASSWORD dans la session du terminal)
-pnpm content:import --dry-run   # 3. simulation : comptes seulement, rien n'est écrit
-pnpm content:import --apply     # 4. import réel, après lecture des comptes
 ```
-
-Ce que fait l'import :
-
-- **Clés stables** : technologie et compétence par nom normalisé ; formation par intitulé et établissement ; projet et article par slug ; identité du profil seulement si le nom est vide ; CV seulement s'il manque.
-- **Articles** : publiés seulement s'ils l'étaient déjà sur l'ancien site (listés dans `articles.json`, datés au plus tard aujourd'hui, sans marque de brouillon), à leur date d'origine ; sinon en brouillon.
-- **Projets** : liens dans l'ordre (site, puis dépôts), technologies, collaborateurs (nom GitHub seul, aucun appel à GitHub) et statut de publication.
-- **Images** : aucune n'est importée ni envoyée dans un bucket. Les champs image restent vides et le site affiche l'image par défaut ; les images s'ajoutent ensuite depuis l'administration.
-- **Données personnelles** (e-mail personnel, téléphone, adresse, date de naissance) : jamais importées. Le script liste les noms des champs écartés, sans leurs valeurs. L'e-mail de contact se saisit dans la page « Profil » de l'admin.
-- `faq.json` et `services.json` n'ont pas de modèle en base : ils sont signalés, pas importés.
-- La console n'affiche que des comptes (à créer, déjà présents, ignorés) et des noms de champs : aucun contenu, aucune valeur, aucune URL de connexion.
 
 ### En production
 
-**Le seed et l'import ne tournent jamais sur la production sans confirmation explicite.** Ils refusent de démarrer si `APP_ENV=production` ou si `DATABASE_URL` ne désigne pas une base locale, sauf avec l'option `--confirm-production` (simulation comprise). Les variables de production sont définies dans la session du terminal : elles l'emportent sur celles de `.env`.
+**Le seed ne tourne jamais sur la production sans confirmation explicite.** Il refuse de démarrer si `APP_ENV=production` ou si `DATABASE_URL` ne désigne pas une base locale, sauf avec l'option `--confirm-production`. Les variables de production sont définies dans la session du terminal : elles l'emportent sur celles de `.env`.
 
 ```bash
 pnpm db:deploy                                         # 1. migrations
 pnpm db:seed:production                                # 2. compte administrateur (prisma db seed -- --confirm-production)
-pnpm content:import --dry-run --confirm-production     # 3. simulation sur la base de production
-pnpm content:import --apply --confirm-production       # 4. import réel
 ```
-
-Les pages publiques sont gardées en cache une heure au plus : après un import en production, elles se mettent à jour d'elles-mêmes, ou au déploiement suivant.
 
 ---
 
@@ -355,8 +340,6 @@ Les pages publiques sont gardées en cache une heure au plus : après un import 
 | `pnpm db:reset` | **Détruit** et recrée la base locale (`prisma migrate reset`) |
 | `pnpm db:seed` | Compte administrateur et profil vide (base locale) |
 | `pnpm db:seed:production` | Même seed, production confirmée (`--confirm-production`) |
-| `pnpm content:import --dry-run` | Simulation de l'import de `data/` (comptes seulement) |
-| `pnpm content:import --apply` | Import réel de `data/` |
 | `pnpm db:generate` | Régénère le client Prisma (aussi lancé après `pnpm install`) |
 | `pnpm db:studio` | Prisma Studio |
 | `pnpm storage:setup` | Crée les buckets manquants |
@@ -375,7 +358,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 - **Plus de 1 200 tests Vitest**, sans base réelle ni réseau : doublures de Prisma et du stockage (`test/fakes.ts`), `fetch` bloqué (`test/no-network.ts`), `.env` jamais lu par les tests.
-- Ils couvrent : règles d'authentification (sessions, limitation, jetons), actions serveur de chaque section (session exigée, validation, cas de concurrence), règles des fichiers (SVG malveillants, tailles, types), cycle de vie des articles, lectures du site public (brouillon jamais visible), invalidation du cache, import (double passage identique au premier, données personnelles exclues).
+- Ils couvrent : règles d'authentification (sessions, limitation, jetons), actions serveur de chaque section (session exigée, validation, cas de concurrence), règles des fichiers (SVG malveillants, tailles, types), cycle de vie des articles, lectures du site public (brouillon jamais visible), invalidation du cache.
 - **Contrastes vérifiés par des tests** (`components/admin/palette.test.ts`, `components/site/palette.test.ts`) et **règles du mouvement vérifiées** (`components/*/motion.test.ts` : propriétés animées, durées, `prefers-reduced-motion`).
 
 ---
@@ -387,8 +370,32 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 - **Entrées validées côté serveur** (Zod) avant tout accès à la base ou au stockage.
 - **Mots de passe** hachés en argon2id ; **jetons** (sessions, liens) stockés sous forme de hash SHA-256 ; réponses identiques que l'adresse existe ou non (mot de passe oublié).
 - **Markdown désinfecté** avant affichage ; fichiers envoyés contrôlés sur leur contenu réel.
-- **Garde-fous de développement** : base locale obligatoire, buckets `dev-*` obligatoires, aucun e-mail envoyé ; seed et import refusés sur la production sans `--confirm-production` (`lib/target-guard.ts`).
+- **Garde-fous de développement** : base locale obligatoire, buckets `dev-*` obligatoires, aucun e-mail envoyé ; seed refusé sur la production sans `--confirm-production` (`lib/target-guard.ts`).
 - Les journaux et les erreurs ne citent jamais de valeur : seulement des noms de variables ou des codes d'erreur.
+
+---
+
+## Statistiques de visites
+
+Compteur interne, sans service tiers ni dépendance : le tableau de bord de l'admin affiche le total des vues sur 7 et 30 jours, les vues par jour sur 30 jours et les 5 pages les plus lues sur 30 jours.
+
+**Fonctionnement** : `components/site/VisitTracker.tsx`, monté seulement dans le layout du site public, envoie le chemin de la page affichée (`{"path": "/projets/mon-projet"}`) à `POST /api/visites` avec `navigator.sendBeacon` (repli sur `fetch`, sans cookie). La route incrémente une ligne de `page_views` (chemin, jour, nombre de vues) et répond toujours vide (204, ou 400, 403, 404, 500). Une erreur de la route ne bloque jamais la page.
+
+**Ce qui est compté** : chaque affichage d'une page publique existante (accueil, `/projets`, `/articles`, `/formations`, `/competences`, `/profil`, un projet publié, un article publié), au chargement comme après une navigation dans le site, **au plus une fois par page et par onglet toutes les 30 minutes**. Le jour est celui de Paris (Europe/Paris).
+
+**Ce qui n'est pas compté** :
+
+- les pages de l'administration (tout chemin qui commence par `/admin` est refusé par le navigateur et par le serveur) ;
+- les pages 404, les brouillons, les projets non publiés et tout chemin hors de la liste ci-dessus ;
+- les requêtes venues d'un autre site (`Sec-Fetch-Site` ou `Origin`) ;
+- les robots connus, repérés par leur agent utilisateur (moteurs de recherche, aperçus de liens, Lighthouse, navigateurs sans interface, `curl`, `wget`, bibliothèques HTTP) et les requêtes sans agent utilisateur. Ce repérage est simple et incomplet : un robot qui se présente comme un navigateur est compté ;
+- les visiteurs sans JavaScript, ou dont un bloqueur arrête la requête.
+
+**Ce qui est enregistré** : uniquement le chemin, le jour et le nombre de vues. Aucune adresse IP, aucun identifiant de visiteur, aucun agent utilisateur, aucun cookie, rien dans `localStorage`. La limite de 30 minutes est tenue par le navigateur dans `sessionStorage` (clé `visite:<chemin>`, valeur : l'heure du dernier envoi), effacé à la fermeture de l'onglet et sans donnée personnelle ; aucun bandeau de cookies n'est donc nécessaire. Comme le serveur ne reconnaît aucun visiteur (c'est voulu), un envoi forgé à la main vers la route reste possible et compterait : les chiffres sont un ordre de grandeur, pas une mesure d'audience certifiée.
+
+**Variation** : le badge (« +12 % ») compare à la période précédente de même durée et n'apparaît que si celle-ci a réellement été comptée (premier jour enregistré au plus tard le premier jour de cette période, et au moins une vue pendant celle-ci). Sans aucune vue sur 30 jours, le tableau de bord affiche un état vide.
+
+**Production** : la table vient de la migration `20261119131556_page_views`, à appliquer avec les autres migrations (`pnpm db:deploy`, voir [Mise en production](#mise-en-production)).
 
 ---
 
@@ -423,7 +430,7 @@ Cible : **Vercel** pour l'application, **Supabase Database** pour PostgreSQL, **
 1. **Base** : créer la base Supabase ; `DATABASE_URL` passe par le pooler, `DIRECT_URL` est la connexion directe (migrations).
 2. **Buckets de production** : nommés sans préfixe `dev-`, créés avec `pnpm storage:setup` et les variables de production (`APP_ENV=production`).
 3. **Variables sur Vercel** : toutes celles du tableau ci-dessus, avec `APP_ENV=production`, sauf `ADMIN_PASSWORD`, qui ne sert qu'au seed.
-4. **Migrations et contenus** : voir [Peupler la base — en production](#en-production) (`db:deploy`, `db:seed:production`, import confirmé).
+4. **Migrations et compte administrateur** : voir [Peupler la base — en production](#en-production) (`db:deploy`, `db:seed:production`). `db:deploy` applique toutes les migrations, dont `20261119131556_page_views` (compteur de visites).
 5. **Déploiement** : connecter le dépôt GitHub à Vercel. Les pages publiques sont pré-rendues au build, qui lit la base : la base de production doit être joignable pendant le build.
 6. **Vérifications** : connexion à l'admin, réception des e-mails (validation de l'adresse), envoi d'une image, publication d'un article puis affichage sur le site.
 
@@ -439,7 +446,7 @@ Cible : **Vercel** pour l'application, **Supabase Database** pour PostgreSQL, **
 | Bucket refusé en développement | Le nom ne commence pas par `dev-` |
 | Aucun e-mail reçu en développement | Normal : le lien est affiché dans la console du serveur |
 | Une modification de l'admin n'apparaît pas sur le site | Recharger la page ; sinon, le cache se renouvelle au plus tard en une heure |
-| Seed ou import « Refusé : APP_ENV=production… » | Ajouter `--confirm-production`, seulement si la production est bien visée |
+| Seed « Refusé : APP_ENV=production… » | Ajouter `--confirm-production`, seulement si la production est bien visée |
 | `pnpm typecheck` échoue sur `.next/` | Types périmés d'un ancien `next dev` : supprimer le dossier `.next/` |
 
 ---

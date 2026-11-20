@@ -21,11 +21,6 @@ export const HOME_TAGLINE = "Portfolio";
 
 const FAN_SIZES = "(min-width: 1024px) 216px, (min-width: 640px) 176px, 136px";
 
-const RING_RADIUS = 80;
-const RING_PATH = `M100,100 m-${RING_RADIUS},0 a${RING_RADIUS},${RING_RADIUS} 0 1,1 ${RING_RADIUS * 2},0 a${RING_RADIUS},${RING_RADIUS} 0 1,1 -${RING_RADIUS * 2},0`;
-
-/** Anneau de texte circulaire (décor) : texte composé du profil, rotation lente. */
-
 /** Éventail de cartes : photo du profil au centre, projets autour (lien vers leur page). */
 function Fan({
     profile,

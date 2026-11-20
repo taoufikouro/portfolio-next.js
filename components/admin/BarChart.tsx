@@ -1,5 +1,7 @@
 import { useId, type CSSProperties } from "react";
 
+import { cn } from "@/lib/cn";
+
 export type BarDatum = {
     key: string;
     /** Libellé court sous la barre (ex. « juin »). */
@@ -24,21 +26,34 @@ function scale(max: number): number[] {
  * Les barres montent depuis la base (`admin-bar` : échelle verticale de 0 à 1,
  * 600 ms, 50 ms d'écart, E61) ; sous « réduire les animations », elles
  * s'affichent directement à leur hauteur.
+ *
+ * Mode serré (`dense`, ex. 30 jours) : colonnes fines et rapprochées, sans
+ * valeur ni pilule sous chaque barre ; seules la première et la dernière
+ * période sont écrites sous le graphique, la valeur de chaque barre reste
+ * dans le tableau équivalent (et dans l'infobulle au survol). Les barres
+ * montent par groupes (10 décalages au plus : la dernière part à 450 ms).
  */
 export function BarChart({
     data,
     caption,
     seriesLabel,
+    periodHeader = "Mois",
+    dense = false,
 }: {
     data: BarDatum[];
     /** Légende du tableau équivalent (lecteurs d'écran). */
     caption: string;
     /** Nom de la série (légende visible). */
     seriesLabel: string;
+    /** En-tête de la colonne des périodes du tableau équivalent. */
+    periodHeader?: string;
+    dense?: boolean;
 }) {
     const captionId = useId();
     const ticks = scale(Math.max(0, ...data.map((datum) => datum.value)));
     const top = ticks[0];
+    const order = (index: number) => (dense ? Math.floor((index * 10) / Math.max(1, data.length)) : index);
+    const radius = dense ? "rounded-md" : "rounded-2xl";
 
     return (
         <figure aria-labelledby={captionId} className="relative flex flex-col gap-4">
@@ -55,28 +70,57 @@ export function BarChart({
                         <span key={tick}>{tick}</span>
                     ))}
                 </div>
-                <div className="flex min-w-0 flex-1 items-start justify-between gap-2 sm:gap-3">
-                    {data.map((datum, index) => (
-                        <div key={datum.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-                            <div className="admin-hatch relative h-56 w-full max-w-16 overflow-hidden rounded-2xl">
-                                {datum.value > 0 ? (
-                                    <div
-                                        className="admin-bar absolute inset-x-0 bottom-0 rounded-2xl bg-ink"
-                                        style={
-                                            {
-                                                height: `${(datum.value / top) * 100}%`,
-                                                "--admin-order": index,
-                                            } as CSSProperties
-                                        }
-                                    />
-                                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <div
+                        className={cn(
+                            "flex min-w-0 items-start justify-between",
+                            dense ? "gap-0.5 sm:gap-1" : "gap-2 sm:gap-3",
+                        )}
+                    >
+                        {data.map((datum, index) => (
+                            <div
+                                key={datum.key}
+                                title={dense ? `${datum.fullLabel} : ${datum.value}` : undefined}
+                                className="flex min-w-0 flex-1 flex-col items-center gap-2"
+                            >
+                                <div
+                                    className={cn(
+                                        "admin-hatch relative h-56 w-full overflow-hidden",
+                                        radius,
+                                        !dense && "max-w-16",
+                                    )}
+                                >
+                                    {datum.value > 0 ? (
+                                        <div
+                                            className={cn("admin-bar absolute inset-x-0 bottom-0 bg-ink", radius)}
+                                            style={
+                                                {
+                                                    height: `${(datum.value / top) * 100}%`,
+                                                    "--admin-order": order(index),
+                                                } as CSSProperties
+                                            }
+                                        />
+                                    ) : null}
+                                </div>
+                                {dense ? null : (
+                                    <>
+                                        <span className="text-sm font-medium tabular-nums">{datum.value}</span>
+                                        <span className="rounded-full bg-ink px-2.5 py-0.5 text-sm leading-tight text-panel">
+                                            {datum.label}
+                                        </span>
+                                    </>
+                                )}
                             </div>
-                            <span className="text-sm font-medium tabular-nums">{datum.value}</span>
-                            <span className="rounded-full bg-ink px-2.5 py-0.5 text-sm leading-tight text-panel">
-                                {datum.label}
+                        ))}
+                    </div>
+                    {dense && data.length > 0 ? (
+                        <div className="flex justify-between gap-3 text-sm">
+                            <span className="rounded-full bg-ink px-2.5 py-0.5 leading-tight text-panel">{data[0].label}</span>
+                            <span className="rounded-full bg-ink px-2.5 py-0.5 leading-tight text-panel">
+                                {data[data.length - 1].label}
                             </span>
                         </div>
-                    ))}
+                    ) : null}
                 </div>
             </div>
 
@@ -89,7 +133,7 @@ export function BarChart({
                     <caption>{caption}</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Mois</th>
+                            <th scope="col">{periodHeader}</th>
                             <th scope="col">{seriesLabel}</th>
                         </tr>
                     </thead>

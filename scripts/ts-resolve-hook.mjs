@@ -7,9 +7,9 @@
 // le veut `moduleResolution: "bundler"`. Ce hook réessaie un import relatif
 // sans extension avec `.ts`, puis `/index.ts`, comme le fait TypeScript.
 //
-// Phase 2 (E65) : il résout aussi l'alias `@/` de tsconfig.json (racine du
-// dépôt), pour que `scripts/import-public-content.ts` réutilise les modules de
-// `lib/` (qui importent `@/lib/db`, `@/lib/env`…) sans les modifier.
+// Il résout aussi l'alias `@/` de tsconfig.json (racine du dépôt), pour que
+// les scripts réutilisent les modules de `lib/` (qui importent `@/lib/db`,
+// `@/lib/env`…) sans les modifier.
 //
 // Usage : node --import ./scripts/ts-resolve-hook.mjs <script.ts>
 

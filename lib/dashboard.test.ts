@@ -12,7 +12,11 @@ import {
   profileCompleteness,
   PUBLICATION_MONTHS,
   RECENT_PROJECTS_LIMIT,
+  summarizeVisits,
+  TOP_PAGES_LIMIT,
+  VISIT_DAYS,
   type DashboardCounts,
+  type PageViewRow,
 } from "./dashboard";
 
 vi.mock("@/lib/db", async () => ({ db: (await import("@/test/fakes")).fakeDb.client }));
@@ -504,5 +508,169 @@ describe("projets récents (étape 18)", () => {
 
   it("aucun projet : liste vide", async () => {
     expect((await getDashboard()).recentProjects).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Statistiques de visites
+// ---------------------------------------------------------------------------
+
+/** Aujourd'hui : jeudi 19 novembre 2026 (heure de Paris). */
+const VISITS_NOW = new Date("2026-11-19T10:00:00.000Z");
+
+/** Ligne de `page_views` `daysAgo` jours avant le 19 novembre 2026. */
+function viewRow(path: string, daysAgo: number, views: number): PageViewRow {
+  return { path, day: new Date(Date.UTC(2026, 10, 19 - daysAgo)), views };
+}
+
+/** Premier jour de la période précédente des 30 jours (59 jours avant aujourd'hui). */
+const FIRST_DAY_OF_PREVIOUS_30 = new Date(Date.UTC(2026, 10, 19 - 59));
+
+describe("summarizeVisits", () => {
+  it("état vide : aucune vue sur 30 jours, totaux à zéro, aucune variation, aucune page", () => {
+    const stats = summarizeVisits([], null, VISITS_NOW);
+    expect(stats.empty).toBe(true);
+    expect(stats.short).toEqual({ days: 7, total: 0, change: null });
+    expect(stats.long).toEqual({ days: 30, total: 0, change: null });
+    expect(stats.topPages).toEqual([]);
+    expect(stats.daily).toHaveLength(VISIT_DAYS);
+    expect(stats.daily.every((entry) => entry.count === 0)).toBe(true);
+  });
+
+  it("des vues seulement au-delà de 30 jours : état vide", () => {
+    const stats = summarizeVisits([viewRow("/", 40, 12)], FIRST_DAY_OF_PREVIOUS_30, VISITS_NOW);
+    expect(stats.empty).toBe(true);
+    expect(stats.long.total).toBe(0);
+  });
+
+  it("totaux sur 7 et 30 jours, aujourd'hui compris, toutes pages confondues", () => {
+    const rows = [
+      viewRow("/", 0, 3), // aujourd'hui
+      viewRow("/projets", 0, 2),
+      viewRow("/", 6, 4), // 7e jour : dans les 7 jours
+      viewRow("/", 7, 5), // 8e jour : hors des 7 jours, dans les 30
+      viewRow("/articles", 29, 1), // 30e jour : dans les 30 jours
+      viewRow("/articles", 30, 100), // 31e jour : hors des 30 jours
+    ];
+    const stats = summarizeVisits(rows, rows[5].day, VISITS_NOW);
+    expect(stats.empty).toBe(false);
+    expect(stats.short.total).toBe(9);
+    expect(stats.long.total).toBe(15);
+  });
+
+  it("graphique : 30 jours, du plus ancien à aujourd'hui, jours sans vue à zéro", () => {
+    const stats = summarizeVisits([viewRow("/", 0, 3), viewRow("/profil", 0, 1), viewRow("/", 29, 2)], null, VISITS_NOW);
+    expect(stats.daily[0]).toEqual({ day: "2026-10-21", count: 2 });
+    expect(stats.daily.at(-1)).toEqual({ day: "2026-11-19", count: 4 });
+    expect(stats.daily.slice(1, -1).every((entry) => entry.count === 0)).toBe(true);
+  });
+
+  it("pas de badge sans période précédente réelle : compteur commencé pendant la période en cours", () => {
+    const rows = [viewRow("/", 0, 5), viewRow("/", 3, 2)];
+    const stats = summarizeVisits(rows, rows[1].day, VISITS_NOW);
+    expect(stats.short.change).toBeNull();
+    expect(stats.long.change).toBeNull();
+  });
+
+  it("pas de badge quand le compteur a commencé après le début de la période précédente", () => {
+    // Premier jour compté il y a 10 jours : la période précédente des 7 jours (jours 7 à 13) n'est pas entière.
+    const rows = [viewRow("/", 0, 5), viewRow("/", 8, 4), viewRow("/", 10, 1)];
+    const stats = summarizeVisits(rows, rows[2].day, VISITS_NOW);
+    expect(stats.short.change).toBeNull();
+    expect(stats.long.change).toBeNull();
+  });
+
+  it("pas de badge quand la période précédente ne compte aucune vue", () => {
+    const stats = summarizeVisits([viewRow("/", 0, 5)], FIRST_DAY_OF_PREVIOUS_30, VISITS_NOW);
+    expect(stats.short.change).toBeNull();
+    expect(stats.long.change).toBeNull();
+  });
+
+  it("variation arrondie quand la période précédente a été entièrement comptée", () => {
+    const rows = [
+      viewRow("/", 1, 6), // 7 jours en cours : 6
+      viewRow("/", 9, 4), // 7 jours précédents : 4, soit +50 %
+      viewRow("/", 40, 30), // dans les 30 jours précédents
+    ];
+    const stats = summarizeVisits(rows, FIRST_DAY_OF_PREVIOUS_30, VISITS_NOW);
+    expect(stats.short).toEqual({ days: 7, total: 6, change: 50 });
+    // 30 jours en cours : 6 + 4 = 10 ; précédents : 30, soit −67 %.
+    expect(stats.long).toEqual({ days: 30, total: 10, change: -67 });
+  });
+
+  it("la période précédente des 7 jours peut être réelle sans que celle des 30 jours le soit", () => {
+    const rows = [viewRow("/", 0, 3), viewRow("/", 13, 3)];
+    const stats = summarizeVisits(rows, rows[1].day, VISITS_NOW);
+    expect(stats.short.change).toBe(0);
+    expect(stats.long.change).toBeNull();
+  });
+
+  it("pages les plus lues : les plus vues sur 30 jours d'abord, limitées à 5, sans les jours plus anciens", () => {
+    const rows = [
+      viewRow("/", 0, 2),
+      viewRow("/", 5, 3),
+      viewRow("/projets", 1, 4),
+      viewRow("/articles", 2, 4),
+      viewRow("/profil", 3, 1),
+      viewRow("/formations", 4, 2),
+      viewRow("/competences", 6, 1),
+      viewRow("/projets/ancien", 45, 99),
+      viewRow("/articles/vide", 1, 0),
+    ];
+    const stats = summarizeVisits(rows, null, VISITS_NOW);
+    expect(stats.topPages).toHaveLength(TOP_PAGES_LIMIT);
+    // À égalité, ordre alphabétique du chemin.
+    expect(stats.topPages).toEqual([
+      { path: "/", views: 5 },
+      { path: "/articles", views: 4 },
+      { path: "/projets", views: 4 },
+      { path: "/formations", views: 2 },
+      { path: "/competences", views: 1 },
+    ]);
+  });
+
+  it("le jour en cours suit le fuseau de l'admin : à 0 h 30 à Paris, la vue du jour compte dans le graphique", () => {
+    const now = new Date("2026-11-18T23:30:00.000Z"); // 19 novembre, 0 h 30 à Paris
+    const stats = summarizeVisits([viewRow("/", 0, 1)], null, now);
+    expect(stats.daily.at(-1)).toEqual({ day: "2026-11-19", count: 1 });
+  });
+});
+
+describe("getDashboard : visites", () => {
+  function addViews(path: string, daysAgo: number, views: number) {
+    fakeDb.pageViews.push({ id: fakeId(), ...viewRow(path, daysAgo, views) });
+  }
+
+  it("aucune ligne : état vide, sans badge", async () => {
+    const { visits } = await getDashboard(VISITS_NOW);
+    expect(visits.empty).toBe(true);
+    expect(visits.short.change).toBeNull();
+    expect(visits.long.change).toBeNull();
+    expect(visits.topPages).toEqual([]);
+  });
+
+  it("lit les compteurs de la base, et le premier jour compté pour la variation", async () => {
+    addViews("/", 0, 3);
+    addViews("/projets", 2, 2);
+    addViews("/", 9, 5);
+    addViews("/", 70, 1); // premier jour compté, hors de la fenêtre lue
+
+    const { visits } = await getDashboard(VISITS_NOW);
+
+    expect(visits.empty).toBe(false);
+    expect(visits.short).toEqual({ days: 7, total: 5, change: 0 });
+    // Les 30 jours précédents ont été comptés (premier jour il y a 70 jours) mais sans aucune vue : pas de badge.
+    expect(visits.long).toEqual({ days: 30, total: 10, change: null });
+    expect(visits.topPages).toEqual([
+      { path: "/", views: 8 },
+      { path: "/projets", views: 2 },
+    ]);
+  });
+
+  it("un tableau de bord sans contenu affiche quand même les visites", async () => {
+    addViews("/", 0, 1);
+    const dashboard = await getDashboard(VISITS_NOW);
+    expect(dashboard.empty).toBe(true);
+    expect(dashboard.visits.long.total).toBe(1);
   });
 });

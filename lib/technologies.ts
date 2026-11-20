@@ -62,7 +62,7 @@ export async function getTechnology(id: string): Promise<Technology | null> {
 
 /**
  * URL publique de l'icône, calculée à l'affichage à partir du chemin enregistré
- * (E11). Icône vide (technologie importée de `data/`, E68) : image par défaut.
+ * (E11). Icône vide (technologie importée sans icône, E68) : image par défaut.
  */
 export function technologyIconUrl(iconPath: string): string {
   if (iconPath.trim() === "") return DEFAULT_IMAGE_SRC;

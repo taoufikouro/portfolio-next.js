@@ -4,6 +4,7 @@ import { Archivo } from "next/font/google";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { ScrollReveal } from "@/components/site/ScrollReveal";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { VisitTracker } from "@/components/site/VisitTracker";
 import { siteNameOf } from "@/lib/public/content";
 import { getPublicProfile } from "@/lib/public/queries";
 import { absoluteUrl, openGraphImages, siteUrl } from "@/lib/public/site";
@@ -70,6 +71,7 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
       {children}
       <SiteFooter profile={profile} />
       <ScrollReveal />
+      <VisitTracker />
       {person ? (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
       ) : null}

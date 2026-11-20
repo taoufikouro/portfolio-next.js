@@ -269,3 +269,22 @@ model Collaborator {
 
   @@map("collaborators")
 }
+
+// ---------------------------------------------------------------------------
+// Statistiques de visites : compteurs agrégés par page et par jour
+// ---------------------------------------------------------------------------
+
+// Une ligne par chemin public et par jour (fuseau de l'admin, Europe/Paris).
+// Aucune donnée personnelle : ni adresse IP, ni identifiant de visiteur, ni
+// agent utilisateur, ni cookie. Seul le nombre de vues est incrémenté.
+model PageView {
+  id    String   @id @default(uuid(7)) @db.Uuid
+  // Chemin d'une page publique existante (`/`, `/projets/mon-projet`…), jamais `/admin`.
+  path  String
+  day   DateTime @db.Date
+  views Int      @default(0)
+
+  @@unique([path, day])
+  @@index([day])
+  @@map("page_views")
+}
