@@ -14,16 +14,17 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 6. [Modèle de données](#modèle-de-données)
 7. [Installation](#installation)
 8. [Variables d'environnement](#variables-denvironnement)
-9. [Stockage des fichiers](#stockage-des-fichiers-supabase-storage)
-10. [Peupler la base](#peupler-la-base)
-11. [Scripts disponibles](#scripts-disponibles)
-12. [Tests et qualité](#tests-et-qualité)
-13. [Sécurité](#sécurité)
-14. [Statistiques de visites](#statistiques-de-visites)
-15. [Charte visuelle](#charte-visuelle)
-16. [Mise en production](#mise-en-production)
-17. [Dépannage](#dépannage)
-18. [Licence et contact](#licence)
+9. [Deux environnements](#deux-environnements)
+10. [Stockage des fichiers](#stockage-des-fichiers-supabase-storage)
+11. [Peupler la base](#peupler-la-base)
+12. [Scripts disponibles](#scripts-disponibles)
+13. [Tests et qualité](#tests-et-qualité)
+14. [Sécurité](#sécurité)
+15. [Statistiques de visites](#statistiques-de-visites)
+16. [Charte visuelle](#charte-visuelle)
+17. [Mise en production](#mise-en-production)
+18. [Dépannage](#dépannage)
+19. [Licence et contact](#licence)
 
 ---
 
@@ -169,13 +170,14 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 │   ├── storage/                   # Supabase Storage : règles, envoi, suppression, buckets
 │   ├── validation/                # Schémas Zod partagés (navigateur et serveur)
 │   ├── visits/                    # Compteur de visites : chemins comptés, jours, enregistrement
-│   ├── db.ts, env.ts, env-schema.ts, target-guard.ts
+│   ├── db.ts, env.ts, env-schema.ts, target-guard.ts, production-target.ts
 │   └── profile.ts, projects.ts, educations.ts, skills.ts, technologies.ts, dashboard.ts, github.ts
 ├── prisma/
 │   ├── schema.prisma              # Schéma (anglais, tables et colonnes en snake_case)
 │   ├── migrations/                # Migrations versionnées (jamais modifiées après création)
 │   └── seed.ts                    # Compte administrateur et profil vide
 ├── scripts/
+│   ├── production.ts              # Lanceur des commandes *:prod (.env.production)
 │   ├── setup-storage.ts           # Création des buckets
 │   ├── send-test-mail.ts          # E-mails de test en SMTP réel
 │   └── ts-resolve-hook.mjs        # Exécution des scripts TypeScript par Node 24 (alias @/ compris)
@@ -285,6 +287,42 @@ Les variables sont validées au démarrage (`lib/env-schema.ts`). Une erreur nom
 
 ---
 
+## Deux environnements
+
+| Fichier | Pour quoi | Lu par |
+| ------- | --------- | ------ |
+| `.env` | Développement local : base locale `portfolio`, buckets `dev-*`, aucun e-mail envoyé | `pnpm dev`, `pnpm build`, `db:migrate`, `db:reset`, `db:seed`, `db:studio`, `storage:setup`, `mail:test` |
+| `.env.production` | Production : base Supabase, buckets de production, SMTP réel | Les commandes `*:prod` seulement |
+
+Les deux fichiers sont ignorés par Git ; seuls `.env.example` et `.env.production.example` (valeurs factices) sont commités. L'application en ligne lit les variables définies sur Vercel, pas ces fichiers.
+
+**Créer `.env.production`** : copier l'exemple, puis remplacer chaque valeur factice (jamais de vraie valeur dans l'exemple).
+
+```bash
+cp .env.production.example .env.production
+```
+
+**Commandes réservées à la production**, toujours suivies de `--confirm-production` :
+
+| Commande | Rôle | Variables utilisées |
+| -------- | ---- | ------------------- |
+| `pnpm db:deploy:prod --confirm-production` | Applique les migrations (`prisma migrate deploy`) | `DIRECT_URL` |
+| `pnpm db:status:prod --confirm-production` | État des migrations, sans rien modifier (`prisma migrate status`) | `DIRECT_URL` |
+| `pnpm db:seed:prod --confirm-production` | Compte administrateur et profil vide | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` |
+| `pnpm storage:setup:prod --confirm-production` | Crée les buckets de production manquants | toutes les variables de l'application |
+
+Chacune (`scripts/production.ts`, règles dans `lib/production-target.ts`) :
+
+1. s'arrête si `.env.production` est absent ;
+2. affiche « cible : production » et refuse de tourner sans `--confirm-production` ;
+3. retire `DATABASE_URL`, `DIRECT_URL` et `APP_ENV` hérités du terminal, applique toutes les variables de `.env.production` (le fichier l'emporte toujours), puis force `APP_ENV=production` ;
+4. ne charge jamais `.env` (marqueur `PORTFOLIO_TARGET=production`, lu par `prisma.config.ts`) ;
+5. n'affiche jamais une URL de base, son hôte ou son mot de passe, ni un secret connu : la sortie de la commande est masquée (`[masqué]`).
+
+Les commandes locales lisent `.env`, et `prisma.config.ts` y refuse toute `DIRECT_URL` non locale tant que `APP_ENV` ne vaut pas `production`. **La production ne se vise jamais en mettant des valeurs de production dans `.env` ni dans le terminal** : seulement par les commandes `*:prod`.
+
+---
+
 ## Stockage des fichiers (Supabase Storage)
 
 | Usage | Variable | Développement | Formats |
@@ -316,11 +354,11 @@ pnpm db:seed                    # 2. compte administrateur (ADMIN_PASSWORD dans 
 
 ### En production
 
-**Le seed ne tourne jamais sur la production sans confirmation explicite.** Il refuse de démarrer si `APP_ENV=production` ou si `DATABASE_URL` ne désigne pas une base locale, sauf avec l'option `--confirm-production`. Les variables de production sont définies dans la session du terminal : elles l'emportent sur celles de `.env`.
+**Le seed ne tourne jamais sur la production sans confirmation explicite.** Il refuse de démarrer si `APP_ENV=production` ou si `DATABASE_URL` ne désigne pas une base locale, sauf avec l'option `--confirm-production`. Les variables viennent de `.env.production` (voir [Deux environnements](#deux-environnements)), jamais de `.env` ni du terminal.
 
 ```bash
-pnpm db:deploy                                         # 1. migrations
-pnpm db:seed:production                                # 2. compte administrateur (prisma db seed -- --confirm-production)
+pnpm db:deploy:prod --confirm-production               # 1. migrations
+pnpm db:seed:prod --confirm-production                 # 2. compte administrateur
 ```
 
 ---
@@ -336,14 +374,14 @@ pnpm db:seed:production                                # 2. compte administrateu
 | `pnpm typecheck` | Vérification des types (`tsc --noEmit`) |
 | `pnpm test` | Tests Vitest |
 | `pnpm db:migrate` | Crée ou applique les migrations en développement (`prisma migrate dev`) |
-| `pnpm db:deploy` | Applique les migrations existantes (`prisma migrate deploy`) |
+| `pnpm db:deploy` | Applique les migrations existantes à la base locale (`prisma migrate deploy`) |
 | `pnpm db:reset` | **Détruit** et recrée la base locale (`prisma migrate reset`) |
 | `pnpm db:seed` | Compte administrateur et profil vide (base locale) |
-| `pnpm db:seed:production` | Même seed, production confirmée (`--confirm-production`) |
 | `pnpm db:generate` | Régénère le client Prisma (aussi lancé après `pnpm install`) |
 | `pnpm db:studio` | Prisma Studio |
 | `pnpm storage:setup` | Crée les buckets manquants |
 | `pnpm mail:test` | Envoie les trois modèles d'e-mail en SMTP réel à `ADMIN_EMAIL` |
+| `pnpm db:deploy:prod`, `db:status:prod`, `db:seed:prod`, `storage:setup:prod` | Production seulement, avec `--confirm-production` et `.env.production` (voir [Deux environnements](#deux-environnements)) |
 
 - `pnpm db:reset` supprime toutes les données de la base locale : à ne lancer qu'après une sauvegarde. Il refuse toute base qui n'est pas locale.
 - `pnpm mail:test` envoie de vrais e-mails (objet préfixé « [Test] ») ; leurs liens utilisent un jeton factice.
@@ -365,12 +403,12 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ## Sécurité
 
-- **Aucun secret dans le dépôt** : `.env` est ignoré par Git, `.env.example` ne contient que des valeurs factices. L'historique Git a été entièrement vérifié (aucune valeur réelle de secret, aucun mot de passe réel).
+- **Aucun secret dans le dépôt** : `.env` et `.env.production` sont ignorés par Git, `.env.example` et `.env.production.example` ne contiennent que des valeurs factices. L'historique Git a été entièrement vérifié (aucune valeur réelle de secret, aucun mot de passe réel).
 - **Chaque route d'administration est protégée côté serveur** : `requireSession()` dans chaque layout, page et action. Le contrôle côté client et `proxy.ts` ne suffisent jamais.
 - **Entrées validées côté serveur** (Zod) avant tout accès à la base ou au stockage.
 - **Mots de passe** hachés en argon2id ; **jetons** (sessions, liens) stockés sous forme de hash SHA-256 ; réponses identiques que l'adresse existe ou non (mot de passe oublié).
 - **Markdown désinfecté** avant affichage ; fichiers envoyés contrôlés sur leur contenu réel.
-- **Garde-fous de développement** : base locale obligatoire, buckets `dev-*` obligatoires, aucun e-mail envoyé ; seed refusé sur la production sans `--confirm-production` (`lib/target-guard.ts`).
+- **Garde-fous de développement** : base locale obligatoire, buckets `dev-*` obligatoires, aucun e-mail envoyé ; seed refusé sur la production sans `--confirm-production` (`lib/target-guard.ts`) ; production visée seulement par les commandes `*:prod` (`.env.production`, `--confirm-production`).
 - Les journaux et les erreurs ne citent jamais de valeur : seulement des noms de variables ou des codes d'erreur.
 
 ---
@@ -395,7 +433,7 @@ Compteur interne, sans service tiers ni dépendance : le tableau de bord de l'ad
 
 **Variation** : le badge (« +12 % ») compare à la période précédente de même durée et n'apparaît que si celle-ci a réellement été comptée (premier jour enregistré au plus tard le premier jour de cette période, et au moins une vue pendant celle-ci). Sans aucune vue sur 30 jours, le tableau de bord affiche un état vide.
 
-**Production** : la table vient de la migration `20261119131556_page_views`, à appliquer avec les autres migrations (`pnpm db:deploy`, voir [Mise en production](#mise-en-production)).
+**Production** : la table vient de la migration `20261119131556_page_views`, à appliquer avec les autres migrations (`pnpm db:deploy:prod --confirm-production`, voir [Mise en production](#mise-en-production)).
 
 ---
 
@@ -428,11 +466,12 @@ Dans les deux thèmes, les couleurs Tailwind par défaut sont désactivées (`--
 Cible : **Vercel** pour l'application, **Supabase Database** pour PostgreSQL, **Supabase Storage** pour les fichiers (même projet Supabase).
 
 1. **Base** : créer la base Supabase ; `DATABASE_URL` passe par le pooler, `DIRECT_URL` est la connexion directe (migrations).
-2. **Buckets de production** : nommés sans préfixe `dev-`, créés avec `pnpm storage:setup` et les variables de production (`APP_ENV=production`).
-3. **Variables sur Vercel** : toutes celles du tableau ci-dessus, avec `APP_ENV=production`, sauf `ADMIN_PASSWORD`, qui ne sert qu'au seed.
-4. **Migrations et compte administrateur** : voir [Peupler la base — en production](#en-production) (`db:deploy`, `db:seed:production`). `db:deploy` applique toutes les migrations, dont `20261119131556_page_views` (compteur de visites).
-5. **Déploiement** : connecter le dépôt GitHub à Vercel. Les pages publiques sont pré-rendues au build, qui lit la base : la base de production doit être joignable pendant le build.
-6. **Vérifications** : connexion à l'admin, réception des e-mails (validation de l'adresse), envoi d'une image, publication d'un article puis affichage sur le site.
+2. **Variables de production** : créer `.env.production` à partir de `.env.production.example` (voir [Deux environnements](#deux-environnements)).
+3. **Buckets de production** : nommés sans préfixe `dev-`, créés avec `pnpm storage:setup:prod --confirm-production`.
+4. **Variables sur Vercel** : toutes celles du tableau ci-dessus, avec `APP_ENV=production`, sauf `ADMIN_PASSWORD`, qui ne sert qu'au seed.
+5. **Migrations et compte administrateur** : voir [Peupler la base — en production](#en-production) (`db:deploy:prod`, `db:seed:prod`). `db:deploy:prod` applique toutes les migrations, dont `20261119131556_page_views` (compteur de visites).
+6. **Déploiement** : connecter le dépôt GitHub à Vercel. Les pages publiques sont pré-rendues au build, qui lit la base : la base de production doit être joignable pendant le build.
+7. **Vérifications** : connexion à l'admin, réception des e-mails (validation de l'adresse), envoi d'une image, publication d'un article puis affichage sur le site.
 
 ---
 
@@ -446,7 +485,9 @@ Cible : **Vercel** pour l'application, **Supabase Database** pour PostgreSQL, **
 | Bucket refusé en développement | Le nom ne commence pas par `dev-` |
 | Aucun e-mail reçu en développement | Normal : le lien est affiché dans la console du serveur |
 | Une modification de l'admin n'apparaît pas sur le site | Recharger la page ; sinon, le cache se renouvelle au plus tard en une heure |
-| Seed « Refusé : APP_ENV=production… » | Ajouter `--confirm-production`, seulement si la production est bien visée |
+| Seed « Refusé : APP_ENV=production… » | Viser la production avec `pnpm db:seed:prod --confirm-production`, seulement si elle est bien visée |
+| « Fichier .env.production introuvable » | Copier `.env.production.example` en `.env.production` et le remplir |
+| Commande `*:prod` « Refusé : ajoutez l'option --confirm-production » | Normal sans l'option : la relancer avec `--confirm-production` si la production est bien visée |
 | `pnpm typecheck` échoue sur `.next/` | Types périmés d'un ancien `next dev` : supprimer le dossier `.next/` |
 
 ---

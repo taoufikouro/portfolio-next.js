@@ -32,3 +32,38 @@ export function productionTargetRefusal({ appEnv, databaseUrl, confirmProduction
   }
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// CLI Prisma (prisma.config.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Marqueur posé par les commandes de production (`scripts/production.ts`) :
+ * leurs variables viennent de `.env.production`, `.env` ne doit pas s'y mêler.
+ */
+export const TARGET_VARIABLE = "PORTFOLIO_TARGET";
+
+/** Fichier à charger par la CLI Prisma : `.env`, sauf sous une commande de production. */
+export function localEnvFileToLoad(env: Record<string, string | undefined>): ".env" | null {
+  return env[TARGET_VARIABLE] === "production" ? null : ".env";
+}
+
+/**
+ * Garde-fou de la CLI Prisma (migrations, reset, studio, seed) : hors
+ * production, DIRECT_URL doit désigner une base locale. Raison du refus (sans
+ * aucune valeur), ou `null`.
+ */
+export function prismaTargetRefusal({
+  appEnv,
+  directUrl,
+}: {
+  appEnv: string | undefined;
+  directUrl: string | undefined;
+}): string | null {
+  const url = directUrl?.trim() ?? "";
+  if (appEnv === "production" || url === "" || isLocalDatabaseUrl(url)) return null;
+  return (
+    "DIRECT_URL doit pointer vers une base locale (localhost, 127.0.0.1 ou ::1) " +
+    "tant que APP_ENV ne vaut pas « production ». Commande Prisma annulée."
+  );
+}

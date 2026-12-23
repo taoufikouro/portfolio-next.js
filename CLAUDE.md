@@ -8,8 +8,9 @@ Documentation du projet : `README.md` (fonctionnalités, architecture, installat
 
 - **Projet terminé côté code** : administration complète (phase 1), site public lu depuis la base et refait d'après la référence de Taoufik (phase 2), refonte visuelle de l'admin (étape 18). Clôture demandée par Taoufik le 14 novembre 2026.
 - **Contenus** : saisis et gérés uniquement depuis l'admin, images comprises.
-- **Mise en production (étape 17)** : **en attente d'une demande explicite de Taoufik**, aucune action sans cette demande (procédure : README, « Mise en production »). La migration `20261119131556_page_views` (compteur de visites, 19 novembre 2026) sera appliquée en production avec les autres, par `pnpm db:deploy`.
+- **Mise en production (étape 17)** : **en attente d'une demande explicite de Taoufik**, aucune action sans cette demande (procédure : README, « Mise en production »). La migration `20261119131556_page_views` (compteur de visites, 19 novembre 2026) sera appliquée en production avec les autres, par `pnpm db:deploy:prod --confirm-production`.
 - **Compteur de visites interne** (19 novembre 2026) : `POST /api/visites` (`app/api/visites/route.ts`, `lib/visits/`), envoi par `components/site/VisitTracker.tsx` (layout du site public seulement), lecture dans `lib/dashboard.ts` (`summarizeVisits`), section « Visites » du tableau de bord. Détails : README, « Statistiques de visites ».
+- **Deux environnements** (20 novembre 2026) : `.env` pour le local, `.env.production` pour la production (créé par Taoufik à partir de `.env.production.example`), lu seulement par les commandes `*:prod` (`scripts/production.ts`, `lib/production-target.ts`). Détails : README, « Deux environnements ».
 - **Dépôt** : jamais poussé, commits locaux. Historique Git entièrement vérifié le 14 novembre 2026 (109 commits, toutes branches) : aucune valeur réelle des secrets de `.env`, aucun mot de passe réel, aucun `.env` commité. Pousser ou déployer reste soumis à la demande explicite de Taoufik.
 - **Documentation de suivi supprimée** (cahier des charges, plan, recettes) à la clôture. Les identifiants de décision cités dans les commentaires du code (`E11`, `E55`, `E68`…) renvoient à l'ancien plan, consultable dans l'historique : `git show 1661122:docs/plan_implementation.md` (décisions, §2), `git show 1661122:docs/cahier_des_charges.md`.
 - **Ancien site supprimé** : `public/images/` et l'ancien code du site (`app/components/`, `app/lib/`, `app/types/`, `app/globals.css`, `framer-motion`, `highlight.js` en dépendance directe) ont été supprimés.
@@ -30,7 +31,7 @@ Documentation du projet : `README.md` (fonctionnalités, architecture, installat
 ## Règles impératives
 
 1. **Aucun secret dans le code, dans la documentation ou dans `.env.example`.** Le `.env.example` ne contient que des placeholders. Ne jamais écrire ni recopier un mot de passe réel.
-2. `.env` n'est jamais commité et ne doit jamais être lu ou affiché dans une réponse.
+2. `.env` et `.env.production` ne sont jamais commités et ne doivent jamais être lus ou affichés dans une réponse (ni leurs valeurs, ni leur contenu).
 3. **Ne jamais toucher à la base Supabase en développement.** Le développement se fait uniquement sur la base locale `portfolio`. Supabase Storage en ligne est autorisé (même projet que la production), mais uniquement dans les buckets `dev-*`.
 4. Toute modification du schéma Prisma passe par une nouvelle migration. Ne jamais modifier une migration déjà créée.
 5. `APP_ENV=development` : aucun e-mail envoyé, le lien (validation ou réinitialisation) est affiché dans la console. `APP_ENV=production` : envoi réel via SMTP.
@@ -41,8 +42,9 @@ Documentation du projet : `README.md` (fonctionnalités, architecture, installat
 10. **Un article n'est mis en ligne que par « Publier » suivi d'une confirmation.** Toute modification, y compris d'un article publié, est enregistrée dans un brouillon.
 11. Aucune action sur Supabase Database ou sur Vercel sans demande explicite de Taoufik.
 12. **Le site public ne lit que la base** (`lib/public/queries.ts`) : aucune donnée de contenu écrite dans le code, aucune lecture de `data/` ni de fichier local à l'exécution. Un article n'est visible que `PUBLISHED`, dans sa version publiée ; un brouillon répond 404. Un projet n'est visible que publié. Toute action de l'admin qui change un contenu visible appelle `revalidatePublic` (`lib/public/revalidate.ts`).
-13. **Le seed ne tourne jamais sur la production sans confirmation explicite** (E68). Il refuse `APP_ENV=production` et toute `DATABASE_URL` non locale, sauf avec `--confirm-production` (`lib/target-guard.ts`) ; Claude Code n'ajoute jamais cette option de lui-même et ne lance pas `pnpm db:seed:production`.
+13. **Le seed ne tourne jamais sur la production sans confirmation explicite** (E68). Il refuse `APP_ENV=production` et toute `DATABASE_URL` non locale, sauf avec `--confirm-production` (`lib/target-guard.ts`) ; Claude Code n'ajoute jamais cette option de lui-même et ne lance pas `pnpm db:seed:prod`.
 14. **Le compteur de visites n'enregistre aucune donnée personnelle** : seulement le chemin, le jour et le nombre de vues (`page_views`). Jamais d'adresse IP, d'identifiant de visiteur, d'agent utilisateur ni de cookie ; rien dans `localStorage` (seule la limite de 30 minutes vit dans `sessionStorage`, sans donnée personnelle). Tout chemin qui commence par `/admin` est refusé, par le navigateur comme par le serveur ; seules les pages publiques existantes sont comptées (`lib/visits/paths.ts`, `lib/visits/record.ts`).
+15. **La production ne se lance que par les commandes dédiées, jamais via `.env`** : `pnpm db:deploy:prod`, `db:status:prod`, `db:seed:prod`, `storage:setup:prod`, avec `--confirm-production`. Elles lisent `.env.production`, retirent `DATABASE_URL`, `DIRECT_URL` et `APP_ENV` hérités du terminal, forcent `APP_ENV=production` et masquent toute URL ou tout secret dans leur sortie. Ne jamais mettre de valeur de production dans `.env` ni dans le terminal pour viser la production. Le garde-fou de `prisma.config.ts` (DIRECT_URL locale tant que `APP_ENV` ne vaut pas `production`) reste en place. Claude Code ne lance aucune commande `*:prod` avec `--confirm-production` sans demande explicite de Taoufik.
 
 ## Conventions
 
@@ -136,7 +138,7 @@ Tous les scripts de `package.json` sont opérationnels. `pnpm db:reset` détruit
 - Seed (compte admin) : `pnpm db:seed`
 - Buckets de stockage : `pnpm storage:setup`
 - E-mails de test (SMTP réel, jeton factice) : `pnpm mail:test`
-- Seed en production (étape 17 seulement, par Taoufik) : `pnpm db:seed:production` (`--confirm-production`)
+- Production (étape 17 seulement, par Taoufik, `.env.production` requis) : `pnpm db:deploy:prod --confirm-production` (migrations), `pnpm db:status:prod --confirm-production` (état), `pnpm db:seed:prod --confirm-production` (seed), `pnpm storage:setup:prod --confirm-production` (buckets)
 
 ## Méthode de travail
 

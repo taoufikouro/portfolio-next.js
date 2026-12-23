@@ -19,16 +19,20 @@
 // Sécurité : la console n'affiche jamais le mot de passe, son hash, ni les
 // valeurs des variables (seulement leurs noms). Refusé si APP_ENV=production ou
 // si DATABASE_URL n'est pas locale, sauf avec `--confirm-production` (E68,
-// `lib/target-guard.ts`) : `pnpm db:seed:production`.
+// `lib/target-guard.ts`) : `pnpm db:seed:prod --confirm-production`, qui lit
+// `.env.production` (`scripts/production.ts`).
 
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { Prisma, PrismaClient } from "../generated/prisma/client";
 import { hashPassword } from "../lib/auth/password";
 import { EnvError, parseSeedEnv, SEED_FAILURE, type SeedEnv } from "../lib/env-schema";
-import { CONFIRM_PRODUCTION_FLAG, productionTargetRefusal } from "../lib/target-guard";
+import { CONFIRM_PRODUCTION_FLAG, productionTargetRefusal, TARGET_VARIABLE } from "../lib/target-guard";
 
 const PROFILE_ID = 1;
+
+/** Fichier des variables, nommé dans les conseils affichés. */
+const ENV_FILE = process.env[TARGET_VARIABLE] === "production" ? ".env.production" : ".env";
 
 type AdminOutcome = "created" | "kept" | "kept-other-email";
 type ProfileOutcome = "created" | "kept";
@@ -83,7 +87,7 @@ function report(admin: AdminOutcome, profile: ProfileOutcome, env: SeedEnv): voi
       console.log(
         "Compte administrateur créé pour ADMIN_EMAIL (mot de passe enregistré uniquement sous forme de hash argon2id).",
       );
-      console.log("À faire : retirer ADMIN_PASSWORD de .env, il ne sert plus.");
+      console.log(`À faire : retirer ADMIN_PASSWORD de ${ENV_FILE}, il ne sert plus.`);
       break;
     case "kept":
       console.log(
@@ -99,7 +103,7 @@ function report(admin: AdminOutcome, profile: ProfileOutcome, env: SeedEnv): voi
       break;
   }
   if (admin !== "created" && env.ADMIN_PASSWORD !== undefined) {
-    console.log("ADMIN_PASSWORD n'a pas été utilisé : il peut être retiré de .env.");
+    console.log(`ADMIN_PASSWORD n'a pas été utilisé : il peut être retiré de ${ENV_FILE}.`);
   }
 
   console.log(
@@ -113,7 +117,7 @@ function report(admin: AdminOutcome, profile: ProfileOutcome, env: SeedEnv): voi
 // jamais affiché : il peut reprendre les arguments de la requête (dont le hash).
 const PRISMA_HINTS: Record<string, string> = {
   P1000: "authentification refusée par PostgreSQL : vérifier DATABASE_URL.",
-  P1001: "base injoignable : vérifier que le service postgresql-x64-18 est démarré.",
+  P1001: "base injoignable : vérifier DATABASE_URL et que le serveur est démarré (en local : service postgresql-x64-18).",
   P1003: "la base indiquée par DATABASE_URL n'existe pas.",
   P2002: "contrainte d'unicité violée (lancement simultané ?) : relancer le seed.",
   P2021: "table absente : appliquer d'abord les migrations (pnpm db:migrate).",
@@ -143,7 +147,7 @@ async function main(): Promise<void> {
   const env = parseSeedEnv(process.env);
 
   // Jamais sur la production sans confirmation explicite (E68) :
-  // `pnpm db:seed:production` (`prisma db seed -- --confirm-production`).
+  // `pnpm db:seed:prod --confirm-production` (`prisma db seed -- --confirm-production`).
   const refusal = productionTargetRefusal({
     appEnv: env.APP_ENV,
     databaseUrl: env.DATABASE_URL,
