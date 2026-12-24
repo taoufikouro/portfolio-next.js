@@ -478,7 +478,7 @@ Cible : **Vercel** pour l'application, **Supabase Database** pour PostgreSQL, **
 3. **Buckets de production** : nommés sans préfixe `dev-`, créés avec `pnpm storage:setup:prod --confirm-production`.
 4. **Variables sur Vercel** : toutes celles du tableau ci-dessus, avec `APP_ENV=production`, sauf `ADMIN_PASSWORD`, qui ne sert qu'au seed.
 5. **Migrations et compte administrateur** : voir [Peupler la base — en production](#en-production) (`db:deploy:prod`, `db:seed:prod`). `db:deploy:prod` applique toutes les migrations, dont `20261119131556_page_views` (compteur de visites).
-6. **Déploiement** : connecter le dépôt GitHub à Vercel. Les pages publiques sont pré-rendues au build, qui lit la base : la base de production doit être joignable pendant le build.
+6. **Déploiement** : connecter le dépôt GitHub à Vercel. Les pages publiques sont pré-rendues au build, qui lit la base : la base de production doit être joignable pendant le build. Seule la branche `main` est déployée : `vercel.json` (`git.deploymentEnabled`) désactive les déploiements Preview des autres branches, qui n'ont ni variables ni base.
 7. **Vérifications** : connexion à l'admin, réception des e-mails (validation de l'adresse), envoi d'une image, publication d'un article puis affichage sur le site.
 
 ---
