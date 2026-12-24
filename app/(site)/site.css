@@ -1,104 +1,153 @@
-/* Site public (phase 2, E62). Ne scanne que le site : les classes de l'admin
-   n'y sont pas ajoutées (et inversement, voir app/admin/admin.css). */
+/* Site public : studio argenté, réseau de neurones et noir laqué. Ne scanne que le site :
+   les classes de l'admin n'y sont pas ajoutées (et inversement, voir
+   app/admin/admin.css). */
 @import "tailwindcss" source(none);
 @source "./";
 @source "../../components/site";
 
-/* Palette publique relevée sur la référence (vidéo, pixels de la première
-   image) puis ajustée pour les contrastes WCAG AA. Aucune autre couleur.
+/* Palette sans teinte : la couleur vient des contenus (images, icônes).
    Ratios vérifiés par `components/site/palette.test.ts`. */
 @theme {
     --color-*: initial;
 
-    --color-paper: #ececec; /* fond (référence : #dcdcdc, éclairci pour le contraste du texte secondaire) */
-    --color-ink: #0f0f10; /* texte, contours, croix de repère, focus */
-    --color-muted: #5f636a; /* texte secondaire (5,11 sur le fond) */
-    --color-signal: #e0463a; /* rouge : bloc vertical et cartes d'accent (référence : #dc4b3a) ; jamais en texte */
-    --color-tile: #dcdcdc; /* fond des cartes et des images (jamais de texte secondaire dessus) */
-    --color-rule: #c4c4c8; /* filets décoratifs */
-    --color-white: #ffffff; /* surfaces de lecture (code, cartes de texte) */
-
-    --radius-card: 1.25rem;
+    --color-mist: #eceef0; /* fond */
+    --color-white: #ffffff; /* cadres des images, tuiles, texte sur noir */
+    --color-chrome: #c3c8ce; /* filets décoratifs */
+    --color-steel: #555b63; /* texte secondaire sur clair */
+    --color-ash: #a7adb5; /* texte secondaire sur noir */
+    --color-graphite: #1b1e22; /* panneaux posés sur le noir */
+    --color-ink: #0a0b0d; /* texte, boutons, blocs noirs */
 }
 
-/* Police : la variable de next/font est posée sur `.site-root` (pas sur :root),
-   d'où `@theme inline` (la classe `font-sans` lit la variable là où elle existe). */
 @theme inline {
-    --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Angle de l'anneau des technologies (piloté par le défilement). */
+@property --spin {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 0deg;
 }
 
 @layer base {
     body:has(.site-root) {
-        background: var(--color-paper);
+        background: var(--color-mist);
     }
 
     .site-root {
-        font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+        --shell-pad: 1.125rem;
+        --shell: min(100vw, 98rem);
+        --cut: 1.75rem;
+        --out: cubic-bezier(0.16, 1, 0.3, 1);
+        --network-image: url("/defaults/network.webp");
+
+        position: relative;
+        isolation: isolate;
+        font-family: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
+        font-size: 1.0625rem;
+        line-height: 1.6;
         color: var(--color-ink);
-        background: var(--color-paper);
+        background: var(--color-mist);
         -webkit-font-smoothing: antialiased;
         overflow-x: clip;
-        /* Marges horizontales cumulées d'un cadre (shell + cadre) : sert au calcul
-           de la taille des grands titres, pour qu'ils tiennent sur la largeur. */
-        --frame-pad: 3.5rem;
     }
     @media (min-width: 640px) {
         .site-root {
-            --frame-pad: 9rem;
+            --shell-pad: 2rem;
+            --cut: 2.75rem;
+        }
+    }
+    @media (min-width: 1280px) {
+        .site-root {
+            --shell-pad: 3.25rem;
         }
     }
 
-    /* Sections de l'accueil : l'ancre ne passe pas sous la barre collante. */
+    /* Fond de studio : lumière au centre, larges reflets en biais. */
+    .site-root::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(60% 55% at 50% 42%, #fff 0%, rgb(255 255 255 / 0) 100%),
+            linear-gradient(112deg, rgb(255 255 255 / 0) 22%, rgb(255 255 255 / 0.55) 23%, rgb(255 255 255 / 0) 41%),
+            linear-gradient(74deg, rgb(195 200 206 / 0) 58%, rgb(195 200 206 / 0.26) 59%, rgb(195 200 206 / 0) 78%),
+            linear-gradient(180deg, #e6e9ec, #eef0f2 55%, #dfe2e6);
+    }
+
+    /* Une ancre ne passe pas sous la barre collante. */
     .site-root [id] {
-        scroll-margin-top: 5.5rem;
+        scroll-margin-top: 4.5rem;
     }
 
     .site-root :focus-visible {
         outline: 2px solid var(--color-ink);
-        outline-offset: 3px;
-        border-radius: 4px;
+        outline-offset: 4px;
+        border-radius: 2px;
+    }
+    /* Section visée par une ancre : reçoit le focus sans cadre. */
+    .site-root [tabindex="-1"]:focus-visible {
+        outline: none;
+    }
+    .site-dark :focus-visible {
+        outline-color: var(--color-white);
     }
 
     .site-root ::selection {
         background: var(--color-ink);
-        color: var(--color-paper);
+        color: var(--color-white);
     }
 }
 
 @layer components {
-    /* Police large et grasse (Archivo, axe de largeur à 125 %). */
-    .site-wide {
-        font-stretch: 125%;
-        font-variation-settings: "wdth" 125;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: -0.01em;
+    /* ----------------------------------------------------------------- Texte */
+
+    /* Grands titres : Geologica aux angles taillés (axe SHRP). */
+    .site-display {
+        font-variation-settings: "SHRP" 100;
+        font-weight: 750;
+        letter-spacing: -0.052em;
+        line-height: 0.94;
+    }
+    .site-title {
+        font-variation-settings: "SHRP" 60;
+        font-weight: 560;
+        letter-spacing: -0.032em;
+        line-height: 1.1;
+        text-wrap: pretty;
+    }
+    .site-heading {
+        text-wrap: balance;
+    }
+    /* Titre de page : `--chars` est la longueur de son mot le plus long. */
+    .site-page-title {
+        --column: calc(var(--shell) - 2 * var(--shell-pad));
+        font-size: clamp(2.4rem, calc(var(--column) / (var(--chars) * 0.6)), min(19vw, 9.5rem));
+    }
+    @media (min-width: 640px) {
+        .site-page-title {
+            --column: calc(0.56 * var(--shell));
+        }
+    }
+    /* Cache d'un mot : laisse passer accents et jambages. */
+    .site-mask {
+        display: inline-block;
+        clip-path: inset(-0.24em -0.12em -0.24em -0.12em);
+    }
+    .site-mask-word {
+        display: inline-block;
     }
 
-    /* Version contour des grands titres : purement décorative (aria-hidden). */
-    .site-outline {
-        color: transparent;
-        -webkit-text-stroke: 0.025em var(--color-ink);
-    }
-
-    /* Bloc sombre (contact) : contour et focus clairs. */
-    .site-outline-light {
-        -webkit-text-stroke-color: var(--color-paper);
-    }
-    .site-dark :focus-visible {
-        outline-color: var(--color-paper);
-    }
+    /* ------------------------------------------------------------- Structure */
 
     .site-shell {
         width: 100%;
-        max-width: 84rem;
+        max-width: 98rem;
         margin-inline: auto;
-        padding-inline: 1rem;
-    }
-    @media (min-width: 640px) {
-        .site-shell {
-            padding-inline: 2rem;
-        }
+        padding-inline: var(--shell-pad);
     }
 
     .skip-link {
@@ -109,218 +158,470 @@
         display: inline-flex;
         min-height: 2.75rem;
         align-items: center;
-        padding-inline: 1rem;
+        padding-inline: 1.25rem;
         border-radius: 999px;
         background: var(--color-ink);
-        color: var(--color-paper);
-        font-weight: 700;
+        color: var(--color-white);
+        font-weight: 600;
     }
     .skip-link:focus {
         top: 0.75rem;
     }
 
-    /* Barre de progression de lecture (affichée seulement là où le défilement
-       peut piloter une animation, voir le bloc de mouvement). */
-    .site-progress {
-        display: none;
-        position: fixed;
-        inset: 0 0 auto 0;
-        height: 3px;
-        z-index: 70;
-        background: var(--color-signal);
-        transform-origin: 0 50%;
-        pointer-events: none;
+    /* Coin taillé, en haut à droite et en bas à gauche : la forme des images. */
+    .site-cut {
+        clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    }
+    .site-cut-small {
+        --cut: 1.125rem;
     }
 
-    /* Croix de repère « + » (décor). */
-    .site-cross {
-        position: absolute;
-        width: 0.875rem;
-        height: 0.875rem;
-        pointer-events: none;
+    .site-line {
+        position: relative;
     }
-    .site-cross::before,
-    .site-cross::after {
+    .site-line::before {
         content: "";
         position: absolute;
-        background: var(--color-ink);
-    }
-    .site-cross::before {
-        left: 50%;
-        top: 0;
-        width: 1px;
-        height: 100%;
-    }
-    .site-cross::after {
-        top: 50%;
-        left: 0;
+        inset: 0 0 auto;
         height: 1px;
-        width: 100%;
+        background: var(--color-chrome);
+        transform-origin: 0 50%;
     }
 
-    /* Boutons (pilules, 44 px). */
-    .site-button {
-        display: inline-flex;
-        min-height: 2.75rem;
-        align-items: center;
-        gap: 0.5rem;
-        padding-inline: 1.25rem;
+    /* ----------------------------------------------------- Barre et boutons */
+
+    .site-header {
+        padding-top: 0.5rem;
+    }
+    .site-bar::before {
+        content: "";
+        position: absolute;
+        inset: 0 -0.85rem;
+        z-index: -1;
         border-radius: 999px;
-        border: 1px solid var(--color-ink);
-        font-weight: 700;
-        font-size: 0.875rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        background: rgb(244 245 247 / 0.96);
+        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), 0 14px 34px -22px rgb(10 11 13 / 0.45);
     }
-    .site-button-primary {
+    @media (min-width: 1280px) {
+        .site-bar::before {
+            inset-inline: -1.5rem;
+        }
+    }
+
+    .site-nav-link {
+        position: relative;
+    }
+    .site-nav-link::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 calc(50% - 0.95em);
+        height: 1.5px;
+        background: currentColor;
+        transform: scaleX(0);
+        transform-origin: 100% 50%;
+    }
+    .site-nav-link:is(:hover, [aria-current])::after {
+        transform: scaleX(1);
+        transform-origin: 0 50%;
+    }
+
+    .site-button {
+        position: relative;
+        display: inline-flex;
+        min-height: 2.875rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.6rem;
+        overflow: hidden;
+        isolation: isolate;
+        padding: 0.55rem 1.5rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-size: 0.95rem;
+        font-weight: 550;
+        line-height: 1.25;
+        letter-spacing: -0.005em;
+    }
+    .site-button:focus-visible {
+        border-radius: 999px;
+    }
+    /* Reflet en biais qui balaie le bouton au survol. */
+    .site-button::before {
+        content: "";
+        position: absolute;
+        inset: -40% auto -40% -30%;
+        width: 34%;
+        z-index: -1;
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5), transparent);
+        transform: translateX(-120%) skewX(-22deg);
+    }
+    .site-button-solid {
         background: var(--color-ink);
-        color: var(--color-paper);
+        color: var(--color-white);
     }
-    .site-button-secondary {
-        background: transparent;
+    .site-button-line {
+        border-color: var(--color-ink);
+        background: rgb(255 255 255 / 0.35);
+    }
+    .site-button-line:hover {
+        background: var(--color-ink);
+        color: var(--color-white);
+    }
+    .site-button-light {
+        background: var(--color-white);
         color: var(--color-ink);
     }
 
-    .site-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        min-height: 2rem;
-        padding-inline: 0.75rem;
-        border-radius: 999px;
-        border: 1px solid var(--color-ink);
-        font-size: 0.8125rem;
-        font-weight: 600;
+    /* Soulignement des titres cliquables. */
+    .site-underline {
+        background: linear-gradient(currentColor, currentColor) 0 100% / 0 0.055em no-repeat;
+        padding-bottom: 0.06em;
+    }
+    .group:is(:hover, :focus-visible) .site-underline,
+    .site-underline-on {
+        background-size: 100% 0.055em;
+    }
+    .group:is(:hover, :focus-visible) .site-underline-on {
+        background-size: 0 0.055em;
     }
 
-    .site-eyebrow {
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: var(--color-muted);
+    /* Menu plein écran. */
+    .site-menu::backdrop {
+        background: var(--color-ink);
     }
 
-    /* Carte inclinée (listes, profil). */
-    .site-card-face {
+    /* --------------------------------------------------------------- Réseau */
+
+    .network-canvas {
+        position: fixed;
+        inset: 0 auto auto 0;
+        z-index: 1;
+        width: 100%;
+        height: 100lvh;
+        pointer-events: none;
+    }
+    .network-slot {
+        background: center / contain no-repeat;
+    }
+    .site-root[data-network-fallback] .network-slot {
+        background-image: var(--network-image);
+    }
+
+    /* Le réseau dessine la photo : la vraie reste en dessous, invisible. */
+    [data-network-written] + .network-photo {
+        opacity: 0;
+    }
+
+    /* ----------------------------------------------------- Haut de l'accueil */
+
+    /* `--stage` : hauteur de la scène (titre et réseau). Les textes
+       suivent en dessous sur mobile, et se posent dessus sur grand écran. */
+    .hero {
+        --stage: clamp(33rem, calc(100svh - 5rem), 46rem);
+        --side: max(var(--shell-pad), calc((100vw - 98rem) / 2 + var(--shell-pad)));
         position: relative;
-        overflow: hidden;
-        border-radius: var(--radius-card);
-        background: var(--color-tile);
-        box-shadow: 0 18px 40px -24px rgb(15 15 16 / 0.45);
+        padding-top: var(--stage);
+    }
+    .hero-title,
+    .hero-words {
+        position: absolute;
+        inset: 0 0 auto;
+        height: var(--stage);
+    }
+    /* Mobile : le titre au-dessus du réseau, qui en couvre à peine le bas. */
+    .hero-words {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        padding: 1.25rem var(--shell-pad) 0;
+    }
+    .hero-block {
+        font-weight: 820;
+        font-variation-settings: "SHRP" 100;
+        letter-spacing: -0.04em;
+        line-height: 0.84;
+        text-transform: uppercase;
+        white-space: nowrap;
+        font-size: min(calc((100vw - 2 * var(--shell-pad)) / var(--em)), calc(13rem / var(--lines)));
+    }
+    .hero-plane,
+    .hero-line {
+        display: block;
+    }
+    /* Le réseau a pris le relais et dessine le titre au même endroit, en neurones. */
+    .hero-title[data-network-written] .hero-plane {
+        opacity: 0;
+    }
+    .hero-slot {
+        position: absolute;
+        inset: 9.5rem 0 auto;
+        height: calc(var(--stage) - 9.5rem);
+    }
+    .hero-notes {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 3rem;
+        padding-top: 2.5rem;
     }
 
-    /* Éventail de l'accueil : chaque carte tourne autour d'un pivot commun,
-       sous le centre de l'anneau. */
-    .site-fan {
-        --card-w: 8.5rem;
-        --card-h: 11.25rem;
-        --radius: 6.25rem;
-        --step: 13deg;
-        position: absolute;
-        left: 50%;
-        bottom: 0;
-        width: 0;
-        height: 0;
-    }
+    /* À partir de 640 px : deux plans en perspective, de part et d'autre du réseau. */
     @media (min-width: 640px) {
-        .site-fan {
-            --card-w: 11rem;
-            --card-h: 14.5rem;
-            --radius: 8rem;
-            --step: 15deg;
+        .hero-words {
+            display: block;
+            padding: 0;
+            perspective: 62rem;
+            perspective-origin: 50% 40%;
         }
+        .hero-block {
+            position: absolute;
+            font-size: min(calc(0.42 * var(--shell) / var(--em)), calc(0.5 * var(--stage) / var(--lines)), 17rem);
+        }
+        .hero-block-left {
+            top: 15%;
+            left: var(--side);
+            transform-origin: 0 50%;
+            transform: rotateY(27deg) rotateZ(-1.5deg);
+        }
+        .hero-block-right {
+            top: calc(25% - (var(--lines) - 1) * 5%);
+            right: var(--side);
+            text-align: right;
+            font-size: min(calc(0.385 * var(--shell) / var(--em)), calc(0.36 * var(--stage) / var(--lines)), 17rem);
+            transform-origin: 100% 50%;
+            transform: rotateY(-27deg) rotateZ(-1.5deg);
+        }
+        .hero-block-center {
+            top: 30%;
+            left: 50%;
+            text-align: center;
+            transform: translateX(-50%);
+            font-size: min(calc(0.92 * var(--shell) / var(--em)), 24rem);
+        }
+        .hero-slot {
+            inset: 0 auto auto 50%;
+            width: min(74vw, max(45rem, 45vw));
+            height: var(--stage);
+            translate: -50% 0;
+        }
+        .hero-notes {
+            flex-direction: row;
+            align-items: flex-end;
+            justify-content: space-between;
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .hero {
+            --stage: clamp(36rem, calc(100svh - 5rem), 66rem);
+            height: var(--stage);
+            padding-top: 0;
+        }
+        .hero-notes {
+            position: absolute;
+            inset: auto 0 2.25rem;
+            padding-top: 0;
+        }
+    }
+
+    /* ------------------------------------------------- Projets (bloc noir) */
+
+    /* La découpe porte sur le fond seul : les panneaux qui défilent dessus ne
+       sont pas recomposés à travers un masque. */
+    .site-obsidian::before {
+        --edge: 5.5vw;
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+            linear-gradient(118deg, rgb(255 255 255 / 0.05) 12%, transparent 12.1%),
+            linear-gradient(64deg, transparent 71%, rgb(255 255 255 / 0.035) 71.1%),
+            var(--color-ink);
+        clip-path: polygon(0 var(--edge), 17% 1.2vw, 38% 4.4vw, 63% 0, 81% 3vw, 100% 0.6vw, 100% calc(100% - 1vw), 78% 100%, 52% calc(100% - 3.4vw), 27% calc(100% - 0.8vw), 0 calc(100% - 4vw));
+    }
+
+    .site-panels {
+        timeline-scope: var(--timelines);
+    }
+    .site-panel-face {
+        position: relative;
+        display: grid;
+        overflow: hidden;
+        background: var(--color-graphite);
+        clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    }
+    /* Ombre du panneau suivant, qui se pose dessus. */
+    .site-panel-face::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        background: var(--color-ink);
+        opacity: 0;
+        pointer-events: none;
+    }
+    .site-panel-face:focus-visible {
+        outline-offset: -4px;
     }
     @media (min-width: 1024px) {
-        .site-fan {
-            --card-w: 13.5rem;
-            --card-h: 18rem;
-            --radius: 9.5rem;
-            --step: 16deg;
+        .site-panel-face {
+            grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+            min-height: min(36rem, 70svh);
         }
     }
-    .site-fan-card {
-        position: absolute;
-        left: calc(var(--card-w) / -2);
-        bottom: var(--radius);
-        width: var(--card-w);
-        height: var(--card-h);
-        transform-origin: 50% calc(100% + var(--radius));
-        transform: rotate(calc(var(--slot) * var(--step))) translateY(0);
-        z-index: calc(10 - var(--depth));
-        border-radius: var(--radius-card);
+    @media (min-width: 1024px) and (min-height: 660px) {
+        .site-panel {
+            position: sticky;
+            top: calc(6rem + var(--index) * 1.1rem);
+        }
+        /* Ombre du panneau sur le précédent : un dégradé, pas un filtre (qui serait
+           recalculé à chaque image du défilement). */
+        .site-panel::before {
+            content: "";
+            position: absolute;
+            inset: -3rem 0 auto;
+            height: 3.5rem;
+            background: linear-gradient(to top, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0));
+            pointer-events: none;
+        }
+        .site-panels {
+            row-gap: 18svh;
+        }
     }
-    .site-fan-card:focus-visible {
-        z-index: 20;
-    }
-    .site-fan-face {
+
+    /* ------------------------------------------------ Orbite des technologies */
+
+    .site-orbit {
         width: 100%;
-        height: 100%;
+        max-width: min(66rem, 108svh);
+        aspect-ratio: 1 / 1.12;
     }
+    @media (min-width: 640px) {
+        .site-orbit {
+            aspect-ratio: 16 / 9.5;
+        }
+    }
+    .site-orbit > ul {
+        z-index: 2;
+        container-type: size;
+        --spin: -18deg;
+    }
+    .site-orbit-item {
+        --angle: calc(var(--index) / var(--count) * 360deg + var(--spin));
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.6rem;
+        white-space: nowrap;
+        transform: translate(-50%, -50%) translate(calc(cos(var(--angle)) * 38cqw), calc(sin(var(--angle)) * 38cqh)) scale(calc(0.94 + 0.12 * sin(var(--angle))));
+    }
+    .site-orbit-disc {
+        display: block;
+        width: clamp(4.25rem, 9.5cqw, 6.5rem);
+        aspect-ratio: 1;
+        padding: 24%;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #fff 30%, #dfe3e7);
+        box-shadow: inset 0 0 0 1px #fff, 0 1.5rem 2.5rem -1.25rem rgb(10 11 13 / 0.45);
+    }
+
+    /* ------------------------------------------------------------ Reflet */
+
+    [data-glint] {
+        --glint-x: 30%;
+        --glint-y: 20%;
+    }
+    [data-glint]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        pointer-events: none;
+        background: radial-gradient(20rem circle at var(--glint-x) var(--glint-y), rgb(255 255 255 / 0.2), rgb(255 255 255 / 0) 68%);
+        opacity: 0;
+    }
+    [data-glint]:hover::after,
+    a:focus-visible [data-glint]::after {
+        opacity: 1;
+    }
+
+    /* ------------------------------------------------------------ Articles */
 
     /* Corps des articles : Markdown rendu par `MarkdownPreview` (même moteur que l'admin). */
     .site-prose {
-        font-size: 1.0625rem;
+        font-size: 1.125rem;
         line-height: 1.75;
     }
     .site-prose > * + * {
-        margin-top: 1.1em;
+        margin-top: 1.25em;
     }
     .site-prose :is(h1, h2, h3, h4) {
-        font-stretch: 112%;
-        font-variation-settings: "wdth" 112;
-        font-weight: 800;
-        line-height: 1.2;
-        margin-top: 2em;
+        font-variation-settings: "SHRP" 80;
+        font-weight: 680;
+        letter-spacing: -0.035em;
+        line-height: 1.12;
+        margin-top: 2.1em;
+        text-wrap: balance;
     }
-    .site-prose h1 {
-        font-size: 1.9rem;
+    .site-prose > :first-child {
+        margin-top: 0;
     }
-    .site-prose h2 {
-        font-size: 1.55rem;
+    .site-prose :is(h1, h2) {
+        font-size: clamp(1.7rem, 3.2vw, 2.4rem);
     }
     .site-prose h3 {
-        font-size: 1.25rem;
+        font-size: 1.5rem;
+    }
+    .site-prose h4 {
+        font-size: 1.2rem;
     }
     .site-prose a {
         text-decoration: underline;
-        text-underline-offset: 0.2em;
+        text-underline-offset: 0.22em;
         text-decoration-thickness: 1px;
+    }
+    .site-prose a:hover {
+        text-decoration-thickness: 2px;
     }
     .site-prose :is(ul, ol) {
         padding-left: 1.4em;
     }
     .site-prose ul {
-        list-style: square;
+        list-style: disc;
     }
     .site-prose ol {
         list-style: decimal;
     }
     .site-prose li + li {
-        margin-top: 0.35em;
-    }
-    .site-prose li::marker {
-        color: var(--color-ink);
+        margin-top: 0.4em;
     }
     .site-prose blockquote {
-        border-left: 4px solid var(--color-signal);
-        padding-left: 1rem;
-        color: var(--color-muted);
+        padding: 0.35rem 0 0.35rem 1.75rem;
+        border-left: 3px solid var(--color-ink);
+        font-size: 1.3em;
+        font-weight: 450;
+        line-height: 1.45;
+        letter-spacing: -0.015em;
     }
     .site-prose :not(pre) > code {
         background: var(--color-white);
-        border-radius: 0.35rem;
-        padding: 0.1em 0.35em;
-        font-size: 0.9em;
+        border-radius: 0.3rem;
+        padding: 0.12em 0.4em;
+        font-size: 0.88em;
     }
     .site-prose pre {
         overflow-x: auto;
-        background: var(--color-white);
-        border: 1px solid var(--color-rule);
-        border-radius: 0.9rem;
-        padding: 1rem 1.25rem;
-        font-size: 0.875rem;
-        line-height: 1.6;
+        background: var(--color-ink);
+        color: var(--color-mist);
+        padding: 1.5rem 1.75rem;
+        font-size: 0.9rem;
+        line-height: 1.7;
+        clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 1.25rem 100%, 0 calc(100% - 1.25rem));
     }
     .site-prose table {
         display: block;
@@ -328,244 +629,234 @@
         border-collapse: collapse;
     }
     .site-prose :is(th, td) {
-        border: 1px solid var(--color-rule);
-        padding: 0.4rem 0.7rem;
+        border-bottom: 1px solid var(--color-chrome);
+        padding: 0.65rem 2rem 0.65rem 0;
+        text-align: left;
     }
     .site-prose hr {
         border: 0;
-        border-top: 1px solid var(--color-rule);
+        border-top: 1px solid var(--color-chrome);
+        margin-block: 3em;
     }
-    /* Coloration du code : graisse et italique, dans la palette (texte sur blanc). */
+    /* Coloration du code : graisse et italique, dans la palette (sur noir). */
     .site-prose :is(.hljs-keyword, .hljs-built_in, .hljs-title, .hljs-section, .hljs-selector-tag, .hljs-type) {
+        color: var(--color-white);
         font-weight: 700;
     }
     .site-prose :is(.hljs-comment, .hljs-quote) {
-        color: var(--color-muted);
+        color: var(--color-ash);
         font-style: italic;
     }
 }
 
 /* ---------------------------------------------------------------------------
-   Mouvement (E62, d'après la vidéo de référence)
-   - seulement transform et opacity ;
-   - entrées en `animation-fill-mode: backwards` : l'état final est l'état
-     normal de la page, lisible sans JavaScript ;
-   - 600 ms au plus, sauf l'ouverture de l'éventail (900 ms) ;
-   - une seule boucle infinie : la rotation lente de l'anneau ;
-   - tout est déclaré ici, sous `prefers-reduced-motion: no-preference` :
-     sous réduction, affichage direct, aucun déplacement.
+   Mouvement
+   - keyframes : `transform`, `opacity`, `clip-path`, et `--spin` (angle de
+     l'orbite) seulement ;
+   - entrées en `backwards` : l'état final est l'état normal de la page,
+     lisible sans JavaScript ; 1200 ms au plus ;
+   - aucune boucle infinie en CSS : la seule rotation continue est celle du
+     réseau (NetworkStage) ;
+   - tout est déclaré ici, sous `prefers-reduced-motion: no-preference`.
    Vérifié par `components/site/motion.test.ts`.
    ------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) {
-    @keyframes site-letter-in {
-        from {
-            opacity: 0;
-            transform: translateY(0.45em) rotateX(-75deg);
-        }
-    }
-    @keyframes site-letter-in-reverse {
-        from {
-            opacity: 0;
-            transform: translateY(-0.45em) rotateX(75deg);
-        }
-    }
-    @keyframes site-reveal {
-        from {
-            opacity: 0;
-            transform: translateY(14px);
-        }
-    }
-    @keyframes site-block-in {
-        from {
-            opacity: 0;
-            transform: scaleY(0.2);
-        }
-    }
-    @keyframes site-fan-open {
-        from {
-            opacity: 0;
-            transform: rotate(0deg) translateY(2rem);
-        }
-    }
-    @keyframes site-ring-spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
-    /* Titre géant : lettres qui basculent à l'entrée, en vague (500 ms, 35 ms d'écart). */
-    .site-letter {
-        display: inline-block;
-        animation: site-letter-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-        animation-delay: calc(var(--i, 0) * 35ms);
-    }
-    .site-outline .site-letter {
-        animation-name: site-letter-in-reverse;
-        animation-delay: calc(120ms + var(--i, 0) * 35ms);
-    }
-
-    /* Texte qui se révèle à l'entrée (500 ms, 70 ms d'écart). */
-    .site-reveal {
-        animation: site-reveal 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-        animation-delay: calc(var(--order, 0) * 70ms);
-    }
-
-    /* Bloc rouge qui se déplie depuis le haut (600 ms). */
-    .site-block {
-        transform-origin: top;
-        animation: site-block-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    }
-
-    /* Éventail qui s'ouvre à l'arrivée (850 ms). */
-    .site-fan-card {
-        animation: site-fan-open 850ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
-        animation-delay: 150ms;
-    }
-
-    /* Anneau de texte : seule boucle infinie (un tour en 40 s). */
-    .site-ring-spin {
-        animation: site-ring-spin 40s linear infinite;
-    }
-
-    /* Survol et focus : la carte se soulève et tourne légèrement (250 ms). */
-    .site-lift {
-        transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    a:is(:hover, :focus-visible) > .site-lift,
-    a:is(:hover, :focus-visible) .site-lift {
-        transform: translateY(-0.9rem) rotate(var(--tilt, 2deg));
-    }
-
-    /* Titre d'une ligne de projet : glisse légèrement au survol (250 ms). */
-    .site-nudge {
-        transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    a:is(:hover, :focus-visible) .site-nudge {
-        transform: translateX(0.6rem);
-    }
-
-    /* Défilement doux vers les sections de l'accueil. */
     html:has(.site-root) {
         scroll-behavior: smooth;
     }
 
-    /* -----------------------------------------------------------------------
-       Apparition au défilement (E66). `components/site/ScrollReveal.tsx` passe
-       les éléments [data-reveal] encore sous la ligne de flottaison à
-       « pending », puis à « shown » quand ils entrent dans la fenêtre. Sans
-       JavaScript, ou sous réduction, rien n'est masqué.
-       --------------------------------------------------------------------- */
-    @keyframes site-slide-left {
+    /* ------------------------------------------------ Arrivée sur une page */
+
+    @keyframes site-word-up {
         from {
-            opacity: 0;
-            transform: translateX(-2.5rem);
+            transform: translateY(118%) rotate(5deg);
         }
     }
-    @keyframes site-slide-right {
+    @keyframes site-settle {
         from {
             opacity: 0;
-            transform: translateX(2.5rem);
+            transform: translateY(1.25rem);
         }
     }
-    @keyframes site-grow-y {
-        from {
-            transform: scaleY(0);
-        }
-    }
-    @keyframes site-pop {
+    @keyframes hero-from-left {
         from {
             opacity: 0;
-            transform: scale(0.6);
+            transform: translateX(-38%);
+        }
+    }
+    @keyframes hero-from-right {
+        from {
+            opacity: 0;
+            transform: translateX(38%);
         }
     }
 
-    [data-reveal="pending"],
-    [data-reveal="pending"] .site-letter {
+    .site-mask-word {
+        transform-origin: 0 100%;
+    }
+    .site-heading-now .site-mask-word {
+        animation: site-word-up 900ms var(--out) backwards;
+        animation-delay: calc(80ms + var(--order, 0) * 70ms);
+    }
+    .site-enter {
+        animation: site-settle 700ms var(--out) backwards;
+        animation-delay: 320ms;
+    }
+
+    .hero-line {
+        animation: hero-from-left 1200ms var(--out) backwards;
+        animation-delay: calc(250ms + var(--order, 0) * 90ms);
+    }
+    .hero-block-right .hero-line {
+        animation-name: hero-from-right;
+    }
+    .hero-note {
+        animation: site-settle 800ms var(--out) backwards;
+        animation-delay: calc(1100ms + var(--order, 0) * 120ms);
+    }
+
+    /* ----------------------------------------------- Arrivée à l'écran
+       `components/site/SiteMotion.tsx` passe les éléments [data-reveal] encore
+       sous la ligne de flottaison à « pending », puis à « shown ». */
+
+    @keyframes site-cut-in {
+        from {
+            clip-path: polygon(0 0, 0 0, 0 0, 0 100%, 0 100%, 0 calc(100% - var(--cut)));
+        }
+    }
+    @keyframes site-zoom-out {
+        from {
+            transform: scale(1.18);
+        }
+    }
+    @keyframes site-draw {
+        from {
+            transform: scaleX(0);
+        }
+    }
+
+    [data-reveal="pending"] .site-mask-word,
+    [data-reveal="pending"][data-kind="cut"] {
         opacity: 0;
-        animation: none;
     }
-    [data-reveal="shown"] {
-        animation: site-reveal 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-        animation-delay: calc(var(--order, 0) * 80ms);
+    [data-reveal="pending"][data-kind="line"]::before {
+        transform: scaleX(0);
     }
-    [data-reveal="shown"][data-from="left"] {
-        animation-name: site-slide-left;
+    .site-heading[data-reveal="shown"] .site-mask-word {
+        animation: site-word-up 900ms var(--out) backwards;
+        animation-delay: calc(var(--order, 0) * 70ms);
     }
-    [data-reveal="shown"][data-from="right"] {
-        animation-name: site-slide-right;
+    [data-reveal="shown"][data-kind="cut"] {
+        animation: site-cut-in 1100ms var(--out) backwards;
     }
-    /* Grands titres de section : les lettres basculent quand le titre arrive. */
-    [data-reveal="shown"] .site-letter {
-        animation: site-letter-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-        animation-delay: calc(100ms + var(--i, 0) * 35ms);
+    [data-reveal="shown"][data-kind="cut"] .site-zoom {
+        animation: site-zoom-out 1200ms var(--out) backwards;
     }
-    [data-reveal="shown"] .site-outline .site-letter {
-        animation-name: site-letter-in-reverse;
-        animation-delay: calc(220ms + var(--i, 0) * 35ms);
-    }
-    /* Frise du parcours : le trait se dessine, les repères apparaissent. */
-    [data-reveal="shown"] .site-timeline-line {
-        transform-origin: top;
-        animation: site-grow-y 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    }
-    [data-reveal="shown"] .site-timeline-dot {
-        animation: site-pop 400ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
-        animation-delay: 200ms;
+    [data-reveal="shown"][data-kind="line"]::before {
+        animation: site-draw 1100ms var(--out) backwards;
     }
 
-    /* -----------------------------------------------------------------------
-       Mouvements liés au défilement (E66), là où le navigateur les permet :
-       barre de progression, dérive lente du titre et de l'éventail de
-       l'accueil, décalage du contour des titres de section. Ils suivent la
-       position de défilement (aucune durée) ; absents sans prise en charge.
-       --------------------------------------------------------------------- */
+    /* ---------------------------------------------------- Gestes du visiteur */
+
+    .site-nav-link::after {
+        transition: transform 350ms var(--out);
+    }
+    .site-button {
+        transition: background-color 200ms ease, color 200ms ease, transform 200ms var(--out);
+    }
+    .site-button:active {
+        transform: scale(0.97);
+    }
+    .site-button::before {
+        transition: transform 0ms;
+    }
+    .site-button:hover::before {
+        transform: translateX(520%) skewX(-22deg);
+        transition: transform 700ms var(--out);
+    }
+    .site-underline {
+        transition: background-size 450ms var(--out);
+    }
+    .site-zoom {
+        transition: transform 900ms var(--out);
+    }
+    .group:is(:hover, :focus-visible) .site-zoom {
+        transform: scale(1.045);
+    }
+    [data-glint]::after {
+        transition: opacity 400ms ease;
+    }
+
+    @keyframes site-menu-open {
+        from {
+            clip-path: polygon(100% 0, 100% 0, 100% 0, 100% 0);
+        }
+        to {
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+        }
+    }
+    .site-menu[open] {
+        animation: site-menu-open 600ms var(--out) backwards;
+    }
+    .site-menu[open] .site-menu-item {
+        animation: site-settle 600ms var(--out) backwards;
+        animation-delay: calc(140ms + var(--order, 0) * 45ms);
+    }
+
+    /* ---------------------------------------------- Mouvements au défilement
+       Ils suivent la position de défilement (aucune durée) ; sans prise en
+       charge, l'état normal de la page reste affiché. */
     @supports (animation-timeline: view()) {
-        @keyframes site-progress {
+        @keyframes site-bar-in {
             from {
-                transform: scaleX(0);
-            }
-            to {
-                transform: scaleX(1);
+                opacity: 0;
             }
         }
-        @keyframes site-drift-up {
+        @keyframes site-panel-back {
             to {
-                transform: translateY(-18%);
+                transform: scale(0.94);
             }
         }
-        @keyframes site-drift-fan {
+        @keyframes site-panel-shade {
             to {
-                transform: translateY(-4rem);
+                opacity: 0.62;
             }
         }
-        @keyframes site-outline-slide {
+        @keyframes site-orbit-turn {
             from {
-                transform: translateX(-3%);
+                --spin: -100deg;
             }
             to {
-                transform: translateX(3%);
+                --spin: 100deg;
             }
         }
-
-        .site-progress {
-            display: block;
-            animation: site-progress linear both;
+        .site-bar::before {
+            animation: site-bar-in linear both;
             animation-timeline: scroll(root);
+            animation-range: 0 7rem;
         }
-        .site-drift {
-            animation: site-drift-up linear both;
-            animation-timeline: view();
-            animation-range: exit 0% exit 100%;
+        .site-orbit {
+            view-timeline: --orbit block;
         }
-        .site-fan {
-            animation: site-drift-fan linear both;
-            animation-timeline: view();
-            animation-range: exit 0% exit 100%;
+        .site-orbit > ul {
+            animation: site-orbit-turn linear both;
+            animation-timeline: --orbit;
         }
-        .site-heading-outline {
-            animation: site-outline-slide linear both;
-            animation-timeline: view();
-            animation-range: entry 0% exit 100%;
+        @media (min-width: 1024px) and (min-height: 660px) {
+            .site-panel {
+                view-timeline: var(--self) block;
+            }
+            .site-panel:not(:last-child) .site-panel-face {
+                animation: site-panel-back linear both;
+                animation-timeline: var(--next);
+                animation-range: entry 20% entry 100%;
+                transform-origin: 50% 0;
+            }
+            .site-panel:not(:last-child) .site-panel-face::before {
+                animation: site-panel-shade linear both;
+                animation-timeline: var(--next);
+                animation-range: entry 20% entry 100%;
+            }
         }
     }
 }

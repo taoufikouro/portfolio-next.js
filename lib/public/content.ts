@@ -12,7 +12,7 @@ import type { BucketKey } from "@/lib/storage/rules";
 /** Calcule l'URL publique d'un fichier à partir de son chemin dans un bucket. */
 export type UrlResolver = (bucket: BucketKey, path: string) => string;
 
-/** Image neutre unique : fond gris clair, motif carré rouge (aucune photo). */
+/** Image neutre unique : un réseau de neurones dessiné (aucune photo). */
 export const DEFAULT_IMAGE_SRC = "/defaults/image.svg";
 
 export type SiteImage = { src: string; isDefault: boolean };
@@ -74,18 +74,6 @@ export function toPublicProfile(row: ProfileRow | null, url: UrlResolver): Publi
 /** Nom du site : nom complet du profil, sinon « Portfolio ». */
 export function siteNameOf(profile: Pick<PublicProfile, "fullName">): string {
   return profile.fullName || "Portfolio";
-}
-
-/**
- * Texte de l'anneau de l'accueil, composé du profil (nom et titre), répété
- * pour faire le tour. Chaîne vide si le profil n'a ni nom ni titre.
- */
-export function ringTextOf(profile: Pick<PublicProfile, "fullName" | "jobTitle">, minLength = 60): string {
-  const unit = [profile.fullName, profile.jobTitle].filter(Boolean).join(" · ");
-  if (!unit) return "";
-  const parts = [unit];
-  while (parts.join(" · ").length + 3 < minLength) parts.push(unit);
-  return `${parts.join(" · ")} · `;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,40 +202,11 @@ export function publicProjects(rows: readonly ProjectRow[], url: UrlResolver): P
   return rows.map((row) => toPublicProject(row, url)).filter((project): project is PublicProject => project !== null);
 }
 
-// ---------------------------------------------------------------------------
-// Éventail de l'accueil
-// ---------------------------------------------------------------------------
-
-/** Nombre de cartes de projet autour de la photo. */
-export const FAN_PROJECT_SLOTS = 4;
-
-export type FanCard =
-  | { kind: "profile"; image: SiteImage; label: string }
-  | { kind: "project"; image: SiteImage; label: string; slug: string }
-  | { kind: "placeholder"; image: SiteImage };
-
-/**
- * Cartes de l'éventail, de gauche à droite : la photo du profil au centre,
- * les projets dans l'ordre de la base (quatre au plus) de part et d'autre ;
- * les places restantes prennent l'image par défaut.
- */
-export function fanCards(
-  profile: Pick<PublicProfile, "photo" | "fullName">,
-  projects: readonly Pick<PublicProject, "slug" | "title" | "image">[],
-  slots = FAN_PROJECT_SLOTS,
-): FanCard[] {
-  const sideCards: FanCard[] = [];
-  for (let index = 0; index < slots; index += 1) {
-    const project = projects[index];
-    sideCards.push(
-      project
-        ? { kind: "project", image: project.image, label: project.title, slug: project.slug }
-        : { kind: "placeholder", image: { src: DEFAULT_IMAGE_SRC, isDefault: true } },
-    );
-  }
-  const half = Math.ceil(slots / 2);
-  const center: FanCard = { kind: "profile", image: profile.photo, label: profile.fullName };
-  return [...sideCards.slice(0, half), center, ...sideCards.slice(half)];
+/** Contenu qui suit celui de ce slug dans la liste (retour au premier après le dernier), ou `null` s'il est seul. */
+export function followingOf<Item extends { slug: string }>(items: readonly Item[], slug: string): Item | null {
+  const index = items.findIndex((item) => item.slug === slug);
+  if (index === -1 || items.length < 2) return null;
+  return items[(index + 1) % items.length];
 }
 
 // ---------------------------------------------------------------------------

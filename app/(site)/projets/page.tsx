@@ -16,18 +16,20 @@ export default async function ProjectsPage() {
   const projects = await getPublicProjects();
   return (
     <main id="contenu">
-      <PageHero
-        eyebrow={`Projets · ${projects.length} publié${projects.length > 1 ? "s" : ""}`}
-        title="Projets"
-        intro="Une sélection de projets, de l'idée à la mise en ligne."
-      />
-      <section aria-label="Liste des projets" className="site-shell mt-12 sm:mt-16">
+      <PageHero title="Projets" intro="Une sélection de projets, de l'idée à la mise en ligne." formation="convolution" />
+      <section aria-label="Liste des projets" className="site-shell relative z-[2]">
         {projects.length === 0 ? (
           <EmptyList>Aucun projet publié pour le moment.</EmptyList>
         ) : (
-          <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-x-8 gap-y-16 md:grid-cols-2 md:gap-y-24">
             {projects.map((project, index) => (
-              <ProjectCard key={project.slug} project={project} index={index} />
+              // Rythme : une grande, deux moyennes ; la dernière, seule sur sa ligne, s'élargit.
+              <ProjectCard
+                key={project.slug}
+                project={project}
+                wide={index % 3 === 0 || (index === projects.length - 1 && index % 3 === 1)}
+                eager={index === 0}
+              />
             ))}
           </ul>
         )}

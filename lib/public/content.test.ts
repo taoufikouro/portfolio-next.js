@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_IMAGE_SRC,
-  fanCards,
+  followingOf,
   formatDay,
   formatGrade,
   formatMonth,
   imageOrDefault,
   publicArticles,
   publicProjects,
-  ringTextOf,
   siteNameOf,
   toPublicArticle,
   toPublicEducation,
@@ -180,28 +179,19 @@ describe("profil", () => {
     expect(toPublicProfile(base, url).fullName).toBe("Ada Exemple");
     expect(toPublicProfile(base, url).photo.src).toBe("https://exemple.supabase.co/profile/photo.jpg");
   });
-
-  it("texte de l'anneau : composé du nom et du titre, répété ; vide sans profil", () => {
-    const text = ringTextOf({ fullName: "Ada Exemple", jobTitle: "Titre" });
-    expect(text.startsWith("Ada Exemple · Titre · Ada Exemple")).toBe(true);
-    expect(text.length).toBeGreaterThanOrEqual(60);
-    expect(ringTextOf({ fullName: "", jobTitle: "" })).toBe("");
-  });
 });
 
-describe("éventail de l'accueil", () => {
-  const profile = { fullName: "Ada Exemple", photo: { src: "photo", isDefault: false } };
-  const projects = ["p1", "p2", "p3", "p4", "p5"].map((slug) => ({ slug, title: slug, image: { src: slug, isDefault: false } }));
+describe("contenu suivant (bas des pages de détail)", () => {
+  const items = ["p1", "p2", "p3"].map((slug) => ({ slug }));
 
-  it("photo au centre, quatre projets au plus dans l'ordre de la base", () => {
-    const cards = fanCards(profile, projects);
-    expect(cards.map((card) => (card.kind === "project" ? card.slug : card.kind))).toEqual(["p1", "p2", "profile", "p3", "p4"]);
+  it("l'élément d'après, puis retour au premier", () => {
+    expect(followingOf(items, "p1")?.slug).toBe("p2");
+    expect(followingOf(items, "p3")?.slug).toBe("p1");
   });
 
-  it("projets manquants : cartes à l'image par défaut", () => {
-    const cards = fanCards(profile, projects.slice(0, 1));
-    expect(cards.map((card) => card.kind)).toEqual(["project", "placeholder", "profile", "placeholder", "placeholder"]);
-    expect(cards[1].image).toEqual({ src: DEFAULT_IMAGE_SRC, isDefault: true });
+  it("aucun quand l'élément est seul ou inconnu", () => {
+    expect(followingOf(items.slice(0, 1), "p1")).toBeNull();
+    expect(followingOf(items, "absent")).toBeNull();
   });
 });
 

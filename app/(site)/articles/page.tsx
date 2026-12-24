@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ArticleCard, EmptyList } from "@/components/site/Cards";
+import { ArticleRow, EmptyList } from "@/components/site/Cards";
 import { PageHero } from "@/components/site/PageHero";
 import { getPublicArticles } from "@/lib/public/queries";
 
@@ -16,18 +16,14 @@ export default async function ArticlesPage() {
   const articles = await getPublicArticles();
   return (
     <main id="contenu">
-      <PageHero
-        eyebrow={`Articles · ${articles.length} publié${articles.length > 1 ? "s" : ""}`}
-        title="Articles"
-        intro="Notes, apprentissages et retours d'expérience."
-      />
-      <section aria-label="Liste des articles" className="site-shell mt-12 sm:mt-16">
+      <PageHero title="Articles" intro="Notes, apprentissages et retours d'expérience." formation="attention" />
+      <section aria-label="Liste des articles" className="site-shell relative z-[2]">
         {articles.length === 0 ? (
           <EmptyList>Aucun article publié pour le moment.</EmptyList>
         ) : (
-          <ul className="grid gap-12 sm:gap-14">
+          <ul>
             {articles.map((article, index) => (
-              <ArticleCard key={article.slug} article={article} index={index} />
+              <ArticleRow key={article.slug} article={article} eager={index === 0} />
             ))}
           </ul>
         )}

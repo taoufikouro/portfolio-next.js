@@ -23,7 +23,7 @@ const HOME: PublicPath = { path: "/" };
 export const PUBLIC_PATHS: Readonly<Record<PublicScope, readonly PublicPath[]>> = {
   // L'accueil (E66) montre aussi les derniers articles, le parcours, les compétences et la stack.
   articles: [{ path: "/articles" }, ARTICLE_PAGE, SITEMAP, HOME],
-  // L'accueil montre les projets publiés (éventail et section « Projets »).
+  // L'accueil montre les projets publiés (nombre, dernier projet et section « Projets »).
   projects: [HOME, { path: "/projets" }, PROJECT_PAGE, SITEMAP],
   // Nom, titre et photo apparaissent sur toutes les pages (barre, pied de page, métadonnées).
   profile: [{ path: "/", type: "layout" }],

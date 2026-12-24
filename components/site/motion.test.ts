@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// Règles de mouvement du site public (E62), vérifiées sur `site.css` et les composants.
+// Règles de mouvement du site public, vérifiées sur `site.css` et les composants.
 
 const root = process.cwd();
 const css = readFileSync(join(root, "app", "(site)", "site.css"), "utf8");
@@ -40,58 +40,66 @@ describe("mouvement du site public", () => {
     expect(outside).not.toMatch(/@keyframes|animation\s*:|transition\s*:/);
   });
 
-  it("les keyframes n'animent que transform et opacity", () => {
+  it("les keyframes n'animent que transform, opacity, clip-path et --spin", () => {
     const bodies = [...inside.matchAll(/@keyframes [\w-]+\s*\{([\s\S]*?\}\s*)\}/g)].map((match) => match[1]);
-    expect(bodies.length).toBeGreaterThanOrEqual(5);
+    expect(bodies.length).toBeGreaterThanOrEqual(10);
     for (const body of bodies) {
       const properties = [...body.matchAll(/([a-z-]+)\s*:/g)].map((match) => match[1]);
-      for (const property of properties) expect(["transform", "opacity"]).toContain(property);
+      for (const property of properties) expect(["transform", "opacity", "clip-path", "--spin"]).toContain(property);
     }
   });
 
-  it("durées : 600 ms au plus, sauf l'éventail (900 ms au plus) et la rotation de l'anneau", () => {
-    for (const match of inside.matchAll(/animation:\s*([\w-]+)\s+(\d+)(ms|s)/g)) {
-      const [, name, value, unit] = match;
-      const ms = Number(value) * (unit === "s" ? 1000 : 1);
-      if (name === "site-ring-spin") continue;
-      expect(ms, name).toBeLessThanOrEqual(name === "site-fan-open" ? 900 : 600);
+  it("durées : 1200 ms au plus pour une entrée, 900 ms pour un geste", () => {
+    for (const match of inside.matchAll(/animation:\s*([\w-]+)\s+(\d+)ms/g)) expect(Number(match[2]), match[1]).toBeLessThanOrEqual(1200);
+    for (const match of inside.matchAll(/transition:([^;]+);/g)) {
+      for (const [, value] of match[1].matchAll(/(\d+)ms/g)) expect(Number(value), match[1]).toBeLessThanOrEqual(900);
     }
-    for (const match of inside.matchAll(/transition:\s*[\w-]+\s+(\d+)ms/g)) expect(Number(match[1])).toBeLessThanOrEqual(600);
+    expect(inside).not.toMatch(/animation:\s*[\w-]+\s+[\d.]+s\b/);
   });
 
-  it("une seule boucle infinie : l'anneau", () => {
-    const infinite = [...css.matchAll(/animation:[^;]*infinite/g)];
-    expect(infinite).toHaveLength(1);
-    expect(infinite[0][0]).toContain("site-ring-spin");
+  it("aucune boucle infinie en CSS", () => {
+    expect(css).not.toMatch(/\binfinite\b/);
   });
 
   it("entrées (animations à durée) en fill-mode backwards : l'état final est l'état normal de la page", () => {
-    const timed = [...inside.matchAll(/animation:\s*(site-(?!ring)[\w-]+)\s+\d+m?s[^;]*;/g)];
+    const timed = [...inside.matchAll(/animation:\s*([\w-]+)\s+\d+ms[^;]*;/g)];
     expect(timed.length).toBeGreaterThanOrEqual(8);
     for (const match of timed) expect(match[0], match[1]).toContain("backwards");
   });
 
-  it("mouvements liés au défilement (E66) : seulement sous @supports (animation-timeline), pilotés par le défilement", () => {
+  it("mouvements liés au défilement : seulement sous @supports (animation-timeline), sans durée", () => {
     const start = inside.indexOf("@supports (animation-timeline: view())");
     expect(start).toBeGreaterThan(-1);
-    const before = inside.slice(0, start);
-    expect(before).not.toMatch(/animation-timeline/);
-    const scrollLinked = [...inside.slice(start).matchAll(/animation:\s*(site-[\w-]+)\s+linear both;\s*animation-timeline:\s*(scroll\(root\)|view\(\))/g)];
-    expect(scrollLinked.map((match) => match[1]).sort()).toEqual(["site-drift-fan", "site-drift-up", "site-outline-slide", "site-progress"]);
+    expect(inside.slice(0, start)).not.toMatch(/animation-timeline/);
+    const linked = [...inside.slice(start).matchAll(/animation:\s*([\w-]+)([^;]*);\s*animation-timeline:/g)];
+    expect(linked.map((match) => match[1]).sort()).toEqual(["site-bar-in", "site-orbit-turn", "site-panel-back", "site-panel-shade"]);
+    for (const match of linked) expect(match[2].trim(), match[1]).toBe("linear both");
   });
 
   it("apparition au défilement : rien n'est masqué hors de l'état « pending » posé par le script", () => {
-    expect(css).toMatch(/\[data-reveal="pending"\],\s*\[data-reveal="pending"\] \.site-letter \{\s*opacity: 0;/);
     expect(outside).not.toMatch(/data-reveal/);
-    const script = readFileSync(join(root, "components", "site", "ScrollReveal.tsx"), "utf8");
+    expect(css).toMatch(/\[data-reveal="pending"\]\[data-kind="cut"\] \{\s*opacity: 0;/);
+    expect(css).not.toMatch(/\[data-reveal(=""|)\][^{]*\{\s*opacity: 0/);
+    const script = readFileSync(join(root, "components", "site", "SiteMotion.tsx"), "utf8");
     expect(script).toContain('matchMedia("(prefers-reduced-motion: reduce)")');
+  });
+
+  it("réseau : image fixe sous prefers-reduced-motion", () => {
+    const stage = readFileSync(join(root, "components", "site", "network", "NetworkStage.tsx"), "utf8");
+    expect(stage).toContain("prefers-reduced-motion: reduce");
+  });
+
+  it("défilement lissé : désactivé sous prefers-reduced-motion", () => {
+    const script = readFileSync(join(root, "components", "site", "SmoothScroll.tsx"), "utf8");
+    expect(script).toContain('matchMedia("(prefers-reduced-motion: reduce)")');
+    expect(script.match(/if \(query\.matches \|\|/g)).toHaveLength(2);
   });
 
   it("aucune classe animate-* ni bibliothèque d'animation dans le site", () => {
     const files = [...sourceFiles(join(root, "components", "site")), ...sourceFiles(join(root, "app", "(site)"))];
     for (const file of files) {
       const text = readFileSync(file, "utf8");
-      expect(text, file).not.toMatch(/\banimate-|framer-motion/);
+      expect(text, file).not.toMatch(/\banimate-|framer-motion|from "(three|gsap|motion|lenis)/);
     }
   });
 });

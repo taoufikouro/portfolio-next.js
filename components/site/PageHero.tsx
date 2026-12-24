@@ -1,43 +1,42 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { BigTitle } from "./BigTitle";
-import { Crosses, SideMarkers } from "./Crosses";
+import type { BuiltName } from "./network/formations";
+import { NetworkSlot } from "./network/NetworkSlot";
+import { Heading } from "./Heading";
 
 /**
- * En-tête des pages intérieures, même système que l'accueil : cadre à croix
- * de repère, mot géant plein et contour, bloc rouge vertical décalé derrière.
+ * En-tête des pages intérieures : titre à gauche, réseau à droite. Chaque page
+ * a son architecture (convolution, séquence, graphe, attention…) : le réseau
+ * s'y recâble en arrivant de la page précédente.
  */
 export function PageHero({
-  eyebrow,
   title,
   label,
   intro,
+  formation,
   children,
 }: {
-  eyebrow: string;
   title: string;
   /** Texte du titre pour les technologies d'assistance (par défaut : `title`). */
   label?: string;
   intro?: string;
+  formation: BuiltName;
   children?: ReactNode;
 }) {
+  // Le mot le plus long tient dans la colonne du titre, à gauche du réseau.
+  const longest = Math.max(...title.split(/\s+/).map((word) => word.length));
   return (
-    <header className="site-shell pt-8 sm:pt-12">
-      <div className="relative px-3 py-8 sm:px-10 sm:py-12">
-        <Crosses thirds />
-        <SideMarkers />
-        <div aria-hidden="true" className="site-block absolute bottom-0 left-[58%] top-0 w-[22%] bg-signal sm:left-[62%] sm:w-[14%]" />
-        <p className="site-eyebrow site-reveal relative">{eyebrow}</p>
-        <BigTitle text={title} label={label} max={10} className="relative mt-4 sm:mt-6" />
-        {intro ? (
-          <p
-            className="site-reveal relative mt-6 max-w-2xl text-base leading-relaxed text-muted sm:mt-8 sm:text-lg"
-            style={{ "--order": 2 } as CSSProperties}
-          >
-            <span className="bg-paper">{intro}</span>
-          </p>
-        ) : null}
-        {children}
+    <header className="site-shell relative">
+      <div className="flex min-h-[26rem] flex-col justify-end pb-10 pt-[62vw] sm:min-h-[min(38rem,76svh)] sm:pb-16 sm:pt-24 lg:pr-[38%]">
+        <NetworkSlot
+          formation={formation}
+          className="absolute right-0 top-2 h-[60vw] w-full sm:inset-y-0 sm:left-auto sm:right-[1%] sm:h-full sm:w-[46%] lg:w-[40%]"
+        />
+        <div style={{ "--chars": longest } as CSSProperties}>
+          <Heading as="h1" onLoad text={title} label={label} className="site-page-title" />
+        </div>
+        {intro ? <p className="site-enter relative z-[2] mt-6 max-w-[34rem] text-lg text-steel sm:max-lg:max-w-[50%] sm:text-xl">{intro}</p> : null}
+        {children ? <div className="site-enter relative z-[2] mt-8 sm:max-lg:max-w-[50%]">{children}</div> : null}
       </div>
     </header>
   );

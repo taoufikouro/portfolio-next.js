@@ -1,169 +1,86 @@
-import { ArrowDown, Crosshair } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-import {
-    fanCards,
-    type PublicProfile,
-    type PublicProject,
-} from "@/lib/public/content";
+import { cn } from "@/lib/cn";
+import type { PublicProfile, PublicProject } from "@/lib/public/content";
 
-import { BigTitle } from "./BigTitle";
-import { Crosses, SideMarkers } from "./Crosses";
+import { NetworkSlot } from "./network/NetworkSlot";
 import { SiteImage } from "./SiteImage";
+import { blockWidth, splitHeroTitle } from "./title";
 
-/**
- * Accroche en haut à gauche : le profil n'a pas de champ dédié. Texte neutre
- * (« Portfolio » et l'année), à valider par Taoufik (E62, E66). Le grand
- * titre est le titre professionnel du profil.
- */
-export const HOME_TAGLINE = "Portfolio";
-
-const FAN_SIZES = "(min-width: 1024px) 216px, (min-width: 640px) 176px, 136px";
-
-/** Éventail de cartes : photo du profil au centre, projets autour (lien vers leur page). */
-function Fan({
-    profile,
-    projects,
-}: {
-    profile: PublicProfile;
-    projects: PublicProject[];
-}) {
-    const cards = fanCards(profile, projects);
-    const middle = Math.floor(cards.length / 2);
-
-    return (
-        <div className="site-fan">
-            {cards.map((card, index) => {
-                const slot = index - middle;
-                const style = {
-                    "--slot": slot,
-                    "--depth": Math.abs(slot),
-                    "--tilt": `${slot < 0 ? -3 : 3}deg`,
-                } as CSSProperties;
-                const face = (
-                    <span className="site-card-face site-lift site-fan-face block">
-                        <SiteImage
-                            image={card.image}
-                            alt=""
-                            sizes={FAN_SIZES}
-                            eager={card.kind === "profile"}
-                        />
-                    </span>
-                );
-
-                if (card.kind === "placeholder") {
-                    return (
-                        <span
-                            key={index}
-                            aria-hidden="true"
-                            className="site-fan-card"
-                            style={style}
-                        >
-                            <span className="site-card-face site-fan-face block">
-                                <SiteImage
-                                    image={card.image}
-                                    alt=""
-                                    sizes={FAN_SIZES}
-                                />
-                            </span>
-                        </span>
-                    );
-                }
-                return (
-                    <Link
-                        key={index}
-                        href={
-                            card.kind === "profile" ? "#a-propos" : "#projets"
-                        }
-                        aria-label={
-                            card.kind === "profile"
-                                ? "Aller à la section À propos"
-                                : `Projet ${card.label} : aller à la section Projets`
-                        }
-                        className="site-fan-card"
-                        style={style}
-                    >
-                        {face}
-                    </Link>
-                );
-            })}
-        </div>
-    );
+/** Un côté du titre : un plan en perspective qui s'enfonce derrière le réseau. */
+function TitleBlock({ lines, side }: { lines: string[]; side: "left" | "right" | "center" }) {
+  if (lines.length === 0) return null;
+  const style = { "--em": blockWidth(lines).toFixed(3), "--lines": lines.length } as CSSProperties;
+  return (
+    <span className={cn("hero-block", `hero-block-${side}`)} style={style}>
+      <span className="hero-plane">
+        {lines.map((line, index) => (
+          <span key={index} className="hero-line" style={{ "--order": index } as CSSProperties}>
+            {line}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
-export function HomeHero({
-    profile,
-    projects,
-}: {
-    profile: PublicProfile;
-    projects: PublicProject[];
-}) {
-    return (
-        <section
-            aria-labelledby="home-title"
-            className="relative overflow-hidden"
-        >
-            <div className="site-shell pt-6 sm:pt-10">
-                <div className="relative px-3 py-7 sm:px-10 sm:py-10">
-                    <Crosses thirds />
-                    <SideMarkers />
-                    <div
-                        aria-hidden="true"
-                        className="site-block absolute bottom-[3.25rem] left-[35%] top-0 w-[24%] bg-signal sm:bottom-[3.75rem] sm:left-[38%] sm:w-[15%]"
-                    />
+/**
+ * Haut de l'accueil : le titre professionnel en deux plans, un cerveau
+ * de neurones au centre. Une fois prêt, le réseau redessine ce titre en neurones
+ * reliés au cerveau (`network/titleStage.ts`) ; ce texte reste le repli.
+ * Le canevas passe devant le titre et derrière les textes
+ * (z-index 0, 1, 2) : cette section ne doit pas créer de contexte
+ * d'empilement.
+ */
+export function HomeHero({ profile, projects }: { profile: PublicProfile; projects: PublicProject[] }) {
+  const title = profile.jobTitle || "Portfolio";
+  const { left, right } = splitHeroTitle(title);
+  const single = right.length === 0;
+  const first = projects[0];
 
-                    <div className="relative flex items-start justify-between gap-4">
-                        <p className="site-wide site-reveal text-sm leading-[1.05] sm:text-xl">
-                            {HOME_TAGLINE}
-                            <br />
-                            {new Date().getFullYear()}
-                        </p>
-                        <Crosshair
-                            aria-hidden="true"
-                            className="size-7 shrink-0 sm:size-9"
-                            strokeWidth={1.5}
-                        />
-                    </div>
+  return (
+    <section aria-labelledby="home-title" className="hero">
+      <h1 id="home-title" data-network-title className={cn("hero-title", single && "hero-title-single")}>
+        <span className="sr-only">{[profile.fullName, profile.jobTitle].filter(Boolean).join(", ") || "Portfolio"}</span>
+        <span aria-hidden="true" className="hero-words">
+          <TitleBlock lines={left} side={single ? "center" : "left"} />
+          <TitleBlock lines={right} side="right" />
+        </span>
+      </h1>
+      <NetworkSlot formation="brain" className="hero-slot" />
 
-                    <BigTitle
-                        id="home-title"
-                        text={profile.jobTitle || "Portfolio"}
-                        label={
-                            [profile.fullName, profile.jobTitle]
-                                .filter(Boolean)
-                                .join(", ") || "Portfolio"
-                        }
-                        max={11}
-                        className="site-drift relative mx-auto mt-8 w-fit sm:mt-12"
-                    />
-
-                    <div className="relative mt-10 flex items-end justify-between gap-4 text-xs font-bold uppercase tracking-[0.1em] sm:mt-16 sm:text-sm">
-                        <p
-                            className="site-reveal bg-paper"
-                            style={{ "--order": 3 } as CSSProperties}
-                        >
-                            {profile.fullName}
-                        </p>
-                        <a
-                            href="#a-propos"
-                            className="site-reveal group inline-flex min-h-11 items-center gap-2 bg-paper"
-                            style={{ "--order": 4 } as CSSProperties}
-                        >
-                            Découvrir
-                            <ArrowDown
-                                aria-hidden="true"
-                                className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-y-1"
-                                strokeWidth={1.75}
-                            />
-                        </a>
-                    </div>
-                </div>
+      <div className="hero-notes site-shell">
+        <div className="hero-note max-w-[23rem]" style={{ "--order": 0 } as CSSProperties}>
+          {profile.bio ? (
+            <div className="flex items-start gap-5">
+              {profile.photo.isDefault ? null : (
+                <span className="site-cut site-cut-small relative block h-24 w-20 shrink-0 overflow-hidden bg-white">
+                  <SiteImage image={profile.photo} alt="" sizes="80px" eager className="object-top grayscale" />
+                </span>
+              )}
+              <p className="line-clamp-6 text-[0.98rem] leading-[1.55]">{profile.bio}</p>
             </div>
+          ) : null}
+          <a href="#projets" className={cn("site-button site-button-line", profile.bio && "mt-6")}>
+            Voir les projets
+          </a>
+        </div>
 
-            <div className="relative h-[19.5rem] sm:h-[25.5rem] lg:h-[30.5rem]">
-                <Fan profile={profile} projects={projects} />
-            </div>
-        </section>
-    );
+        {first ? (
+          <div className="hero-note w-full max-w-[20rem]" style={{ "--order": 1 } as CSSProperties}>
+            <p className="flex items-baseline gap-3">
+              <span className="site-display text-6xl tabular-nums">{projects.length}</span>
+              <span className="text-steel">{projects.length > 1 ? "projets publiés" : "projet publié"}</span>
+            </p>
+            <Link href={`/projets/${first.slug}`} data-glint className="site-cut site-cut-small group relative mt-5 block aspect-[16/8] overflow-hidden bg-ink text-white">
+              <SiteImage image={first.image} alt="" seed={first.slug} sizes="320px" className="site-zoom object-top opacity-60" />
+              <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-transparent" />
+              <span className="absolute inset-x-5 bottom-4 font-semibold leading-snug">{first.title}</span>
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
 }

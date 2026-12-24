@@ -1,8 +1,10 @@
-import { ArrowUpRight, Mail } from "lucide-react";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 
-import { PageHero } from "@/components/site/PageHero";
+import { EmptyList } from "@/components/site/Cards";
+import { NetworkPortrait } from "@/components/site/network/NetworkSlot";
+import { paragraphs, profileLinks } from "@/components/site/format";
+import { Heading } from "@/components/site/Heading";
 import { SiteImage } from "@/components/site/SiteImage";
 import { siteNameOf } from "@/lib/public/content";
 import { getPublicProfile } from "@/lib/public/queries";
@@ -21,77 +23,38 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function paragraphs(text: string): string[] {
-  return text
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-}
-
 export default async function ProfilePage() {
   const profile = await getPublicProfile();
-  const links = [
-    profile.githubUrl ? { href: profile.githubUrl, label: "GitHub" } : null,
-    profile.linkedinUrl ? { href: profile.linkedinUrl, label: "LinkedIn" } : null,
-    profile.resumeHref ? { href: profile.resumeHref, label: "Voir le CV" } : null,
-  ].filter((link): link is { href: string; label: string } => link !== null);
+  const links = profileLinks(profile);
+  const about = paragraphs(profile.about);
+  const empty = !profile.fullName && !profile.bio && about.length === 0;
+  const longest = Math.max(...(profile.fullName || "Profil").split(/\s+/).map((word) => word.length));
 
   return (
     <main id="contenu">
-      <PageHero eyebrow={profile.jobTitle || "Profil"} title="Profil" label={profile.fullName ? `Profil de ${profile.fullName}` : "Profil"} />
-
-      <div className="site-shell mt-12 grid gap-12 sm:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-20">
-        <div className="relative mx-auto w-full max-w-md">
-          <div aria-hidden="true" className="site-block absolute -right-3 -top-4 h-3/4 w-2/5 rounded-[1.25rem] bg-signal" />
-          <div className="site-card-face site-reveal relative aspect-[3/4] rotate-2">
-            <SiteImage image={profile.photo} alt={profile.fullName ? `Photo de ${profile.fullName}` : ""} sizes="(min-width: 1024px) 448px, 90vw" eager />
-          </div>
-        </div>
-
-        <div className="min-w-0">
-          {profile.fullName ? (
-            <h2 className="site-wide site-reveal text-[clamp(1.8rem,5vw,3.5rem)] leading-[0.95]" style={{ "--order": 1 } as CSSProperties}>
-              {profile.fullName}
-            </h2>
-          ) : null}
-          {profile.jobTitle ? (
-            <p className="site-reveal mt-3 text-sm font-bold uppercase tracking-[0.1em] text-muted" style={{ "--order": 2 } as CSSProperties}>
-              {profile.jobTitle}
-            </p>
-          ) : null}
-          {profile.bio ? (
-            <p className="site-reveal mt-8 text-xl leading-relaxed sm:text-2xl" style={{ "--order": 3 } as CSSProperties}>
-              {profile.bio}
-            </p>
-          ) : null}
-          {profile.about ? (
-            <div className="site-reveal mt-6 grid gap-4 leading-relaxed text-muted" style={{ "--order": 4 } as CSSProperties}>
-              {paragraphs(profile.about).map((paragraph, index) => (
-                <p key={index} className="whitespace-pre-line [overflow-wrap:anywhere]">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-          ) : null}
-          {!profile.fullName && !profile.bio && !profile.about ? (
-            <p className="mt-2 font-semibold">Le profil n&apos;est pas encore renseigné.</p>
-          ) : null}
-
-          {links.length > 0 || profile.email ? (
-            <ul className="site-reveal mt-10 flex flex-wrap gap-3" style={{ "--order": 5 } as CSSProperties}>
+      <header className="site-shell relative grid gap-x-16 gap-y-12 pt-8 lg:min-h-[min(52rem,88svh)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center">
+        <div className="min-w-0 max-lg:order-last" style={{ "--chars": longest } as CSSProperties}>
+          <Heading
+            as="h1"
+            onLoad
+            text={profile.fullName || "Profil"}
+            label={profile.fullName ? `Profil de ${profile.fullName}` : "Profil"}
+            className="site-page-title"
+          />
+          {profile.jobTitle ? <p className="site-enter relative z-[2] mt-6 text-xl text-steel sm:text-2xl">{profile.jobTitle}</p> : null}
+          {profile.email || links.length > 0 ? (
+            <ul className="site-enter relative z-[2] mt-9 flex flex-wrap gap-3">
               {profile.email ? (
                 <li>
-                  <a href={`mailto:${profile.email}`} className="site-button site-button-primary">
-                    <Mail aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  <a href={`mailto:${profile.email}`} className="site-button site-button-solid">
                     Écrire un e-mail
                   </a>
                 </li>
               ) : null}
               {links.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} target="_blank" rel="noopener noreferrer" className="site-button site-button-secondary">
+                  <a href={link.href} target="_blank" rel="noopener noreferrer" className="site-button site-button-line">
                     {link.label}
-                    <ArrowUpRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
                     <span className="sr-only"> (nouvel onglet)</span>
                   </a>
                 </li>
@@ -99,7 +62,33 @@ export default async function ProfilePage() {
             </ul>
           ) : null}
         </div>
-      </div>
+        <NetworkPortrait photo={profile.photo} className="mx-auto my-6 w-full max-w-[21rem] sm:max-w-[27rem] lg:max-w-[34rem]">
+          <div data-glint className="site-cut relative aspect-[4/5] overflow-hidden bg-white">
+            <SiteImage
+              image={profile.photo}
+              alt={profile.fullName ? `Portrait de ${profile.fullName}` : ""}
+              seed="portrait"
+              sizes="(min-width: 1024px) 420px, 80vw"
+              eager
+              className="grayscale"
+            />
+          </div>
+        </NetworkPortrait>
+      </header>
+
+      <section aria-label="Présentation" className="site-shell relative z-[2] pt-20 sm:pt-32">
+        {empty ? <EmptyList>Le profil n&apos;est pas encore renseigné.</EmptyList> : null}
+        {profile.bio ? <p className="site-title max-w-[26ch] text-[clamp(1.75rem,4.4vw,4rem)] leading-[1.12] sm:max-w-[30ch]">{profile.bio}</p> : null}
+        {about.length > 0 ? (
+          <div className="mt-14 grid gap-5 text-lg leading-[1.7] text-steel sm:mt-20 lg:ml-[41.5%]">
+            {about.map((paragraph, index) => (
+              <p key={index} className="max-w-[62ch] whitespace-pre-line [overflow-wrap:anywhere]">
+                {paragraph}
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </section>
     </main>
   );
 }

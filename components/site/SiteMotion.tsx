@@ -4,16 +4,27 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 /**
- * Apparition au défilement (E66). Amélioration progressive :
- * - sans JavaScript, rien n'est masqué (aucun attribut n'est posé) ;
- * - sous `prefers-reduced-motion: reduce`, rien n'est masqué ni animé ;
+ * Mouvements déclenchés par le visiteur. Amélioration progressive :
+ * - sans JavaScript ou sous `prefers-reduced-motion: reduce`, rien n'est
+ *   masqué ni animé ;
  * - sinon, chaque élément `[data-reveal]` encore sous la ligne de flottaison
  *   passe à « pending » (masqué par le CSS), puis à « shown » quand il entre
- *   dans la fenêtre : l'animation d'entrée (600 ms au plus) se joue alors.
- * Les éléments déjà visibles au chargement ne sont pas touchés.
+ *   dans la fenêtre. Ce qui est déjà visible au chargement n'est pas touché ;
+ * - `[data-glint]` : un reflet suit le pointeur sur la surface (souris).
  */
-export function ScrollReveal() {
+export function SiteMotion() {
   const pathname = usePathname();
+
+  // Le défilement doux ne sert qu'aux ancres : Next.js le suspend pendant un
+  // changement de page quand `<html>` porte cet attribut (posé ici, l'admin
+  // partageant la même racine).
+  useEffect(() => {
+    const { dataset } = document.documentElement;
+    dataset.scrollBehavior = "smooth";
+    return () => {
+      delete dataset.scrollBehavior;
+    };
+  }, []);
 
   useEffect(() => {
     if (!("IntersectionObserver" in window)) return;
@@ -30,11 +41,11 @@ export function ScrollReveal() {
           observer.unobserve(entry.target);
         }
       },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.12 },
+      { rootMargin: "0px 0px -12% 0px", threshold: 0.08 },
     );
 
     for (const element of elements) {
-      if (element.getBoundingClientRect().top < window.innerHeight * 0.9) continue;
+      if (element.getBoundingClientRect().top < window.innerHeight * 0.88) continue;
       element.setAttribute("data-reveal", "pending");
       observer.observe(element);
     }
@@ -53,6 +64,19 @@ export function ScrollReveal() {
       document.removeEventListener("focusin", onFocus);
     };
   }, [pathname]);
+
+  useEffect(() => {
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const surface = (event.target as Element | null)?.closest?.<HTMLElement>("[data-glint]");
+      if (!surface) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty("--glint-x", `${event.clientX - rect.left}px`);
+      surface.style.setProperty("--glint-y", `${event.clientY - rect.top}px`);
+    };
+    document.addEventListener("pointermove", onPointer, { passive: true });
+    return () => document.removeEventListener("pointermove", onPointer);
+  }, []);
 
   return null;
 }

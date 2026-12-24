@@ -14,7 +14,7 @@ describe("revalidatePublic", () => {
     expect(revalidatedPaths).toEqual(["/articles", "/(site)/articles/[slug] (page)", "/sitemap.xml", "/"]);
   });
 
-  it("projets : accueil (éventail), liste, détail et plan du site", () => {
+  it("projets : accueil, liste, détail et plan du site", () => {
     revalidatePublic("projects");
     expect(revalidatedPaths).toEqual(["/", "/projets", "/(site)/projets/[slug] (page)", "/sitemap.xml"]);
   });

@@ -1,76 +1,45 @@
-import { ArrowRight, ArrowUpRight, Download, Mail } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-import {
-  formatDay,
-  formatGrade,
-  formatMonth,
-  type PublicArticleSummary,
-  type PublicEducation,
-  type PublicProfile,
-  type PublicProject,
-  type SiteImage as SiteImageData,
-} from "@/lib/public/content";
+import { cn } from "@/lib/cn";
+import type { PublicArticleSummary, PublicEducation, PublicProfile, PublicProject, SiteImage as SiteImageData } from "@/lib/public/content";
 
+import { ArticleRow, EducationEntry, EmptyList, TechList } from "../Cards";
+import { CopyEmail } from "../CopyEmail";
+import { NetworkPortrait, NetworkSlot } from "../network/NetworkSlot";
+import { paragraphs, plural, profileLinks } from "../format";
+import { Heading } from "../Heading";
 import { SiteImage } from "../SiteImage";
-import { SectionHeading } from "./SectionHeading";
 
 // Sections de l'accueil (E66, E67). Chacune montre un aperçu de son contenu
 // (tiré de la base) et se termine par « Voir plus », seul accès à la page
 // complète. Toutes les sections sont toujours présentes, pour que chaque
 // ancre de la navigation mène quelque part : sans contenu, un état vide
-// s'affiche. Chaque bloc porte `data-reveal` (apparition au défilement,
-// `components/site/ScrollReveal.tsx`) et reste visible sans JavaScript.
+// s'affiche. Les `NetworkSlot` placent le réseau de neurones, qui se
+// réarrangent d'une section à l'autre.
+//
+// Empilement : le canevas est en z-index 1 ; les contenus passent devant
+// (`z-[2]`), les grands titres derrière.
 
 /** Taille des aperçus de l'accueil (le reste est sur la page complète). */
 export const PREVIEW = { projects: 3, educations: 2, technologies: 6, articles: 3 } as const;
 
-const order = (value: number) => ({ "--order": Math.min(value, 6) }) as CSSProperties;
-
-function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
-  return `${count} ${count > 1 ? pluralForm : singular}`;
-}
-
-function paragraphs(text: string): string[] {
-  return text
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-}
-
-function externalLinks(profile: PublicProfile) {
-  return [
-    profile.linkedinUrl ? { href: profile.linkedinUrl, label: "LinkedIn" } : null,
-    profile.githubUrl ? { href: profile.githubUrl, label: "GitHub" } : null,
-    profile.resumeHref ? { href: profile.resumeHref, label: "Voir le CV" } : null,
-  ].filter((link): link is { href: string; label: string } => link !== null);
-}
+const HEADING_SIZE = "text-[clamp(3.2rem,10.5vw,9.5rem)]";
 
 /**
  * Bouton « Voir plus » de fin de section : seul chemin vers la page complète
  * (E67). `context` complète le nom accessible (« Voir plus : tous les projets ») ;
  * `summary` indique ce que l'aperçu montre (« 3 projets sur 6 »).
  */
-function MoreButton({ href, context, summary }: { href: string; context: string; summary?: string }) {
+function MoreButton({ href, context, summary, light = false }: { href: string; context: string; summary?: string; light?: boolean }) {
   return (
-    <div data-reveal className="mt-12 flex flex-col items-center gap-3 sm:mt-16">
-      <Link href={href} className="group site-button site-button-primary min-h-12 px-8 text-[0.95rem]">
+    <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-14">
+      <Link href={href} className={cn("site-button", light ? "site-button-light" : "site-button-solid")}>
         Voir plus
         <span className="sr-only"> : {context}</span>
-        <ArrowRight aria-hidden="true" className="site-nudge size-4" strokeWidth={2} />
       </Link>
-      {summary ? <p className="text-sm text-muted">{summary}</p> : null}
+      {summary ? <p className={light ? "text-ash" : "text-steel"}>{summary}</p> : null}
     </div>
-  );
-}
-
-/** État vide d'une section (l'ancre reste valide). */
-function EmptySection({ children }: { children: string }) {
-  return (
-    <p data-reveal className="mt-12 rounded-[1.25rem] border border-dashed border-ink px-6 py-12 text-center font-semibold sm:mt-16">
-      {children}
-    </p>
   );
 }
 
@@ -78,77 +47,39 @@ function EmptySection({ children }: { children: string }) {
 // À propos
 // ---------------------------------------------------------------------------
 
-export function AboutSection({
-  index,
-  profile,
-  counts,
-}: {
-  index: number;
-  profile: PublicProfile;
-  counts: { label: string; value: number }[];
-}) {
+export function AboutSection({ profile }: { profile: PublicProfile }) {
+  // La bio est déjà en haut de l'accueil : elle ne revient ici que si « À propos » est vide.
+  const about = paragraphs(profile.about || profile.bio).slice(0, 2);
   return (
-    <section id="a-propos" aria-labelledby="a-propos-title" className="site-shell mt-20 sm:mt-32">
-      <SectionHeading id="a-propos" index={index} title="À propos" />
-
-      <div className="mt-12 grid gap-12 sm:mt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20">
-        <div data-reveal data-from="left" className="relative mx-auto w-full max-w-sm lg:max-w-none">
-          <span aria-hidden="true" className="absolute -left-3 -top-4 h-3/5 w-1/2 rounded-[1.25rem] bg-signal" />
-          <span className="site-card-face relative block aspect-[3/4] -rotate-2">
-            <SiteImage image={profile.photo} alt={profile.fullName ? `Photo de ${profile.fullName}` : ""} sizes="(min-width: 1024px) 480px, 90vw" />
-          </span>
-        </div>
-
-        <div className="min-w-0">
-          {profile.bio ? (
-            <p data-reveal className="text-2xl font-semibold leading-snug sm:text-3xl [overflow-wrap:anywhere]">
-              {profile.bio}
-            </p>
-          ) : null}
-          {profile.about ? (
-            <div data-reveal style={order(1)} className="mt-6 grid gap-4 text-lg leading-relaxed text-muted">
-              {paragraphs(profile.about)
-                .slice(0, 2)
-                .map((paragraph, position) => (
-                  <p key={position} className="line-clamp-5 whitespace-pre-line [overflow-wrap:anywhere]">
-                    {paragraph}
-                  </p>
-                ))}
+    <section id="a-propos" aria-labelledby="a-propos-title" className="site-shell relative pt-24 max-sm:!scroll-mt-0 sm:!scroll-mt-[-1rem] sm:pt-40">
+      <Heading id="a-propos-title" text="À propos" className={HEADING_SIZE} />
+      <div className="mt-12 grid gap-x-16 gap-y-20 sm:mt-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:gap-x-28">
+        <div className="relative z-[2] min-w-0">
+          {about.length > 0 ? (
+            <div className="grid max-w-[62ch] gap-5 text-lg leading-[1.7] text-steel">
+              {about.map((paragraph, index) => (
+                <p key={index} className="line-clamp-6 whitespace-pre-line [overflow-wrap:anywhere]">
+                  {paragraph}
+                </p>
+              ))}
             </div>
-          ) : null}
-
-          <dl className="mt-10 grid grid-cols-2 border-t border-ink sm:grid-cols-4">
-            {counts.map((count, position) => (
-              <div key={count.label} data-reveal style={order(position + 1)} className="border-b border-ink py-5 pr-4">
-                <dt className="site-eyebrow">{count.label}</dt>
-                <dd className="site-wide mt-2 text-4xl tabular-nums sm:text-5xl">{String(count.value).padStart(2, "0")}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <ul data-reveal style={order(2)} className="mt-10 flex flex-wrap gap-3">
-            {profile.email ? (
-              <li>
-                <a href={`mailto:${profile.email}`} className="site-button site-button-secondary">
-                  <Mail aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                  Écrire un e-mail
-                </a>
-              </li>
-            ) : null}
-            {externalLinks(profile).map((link) => (
-              <li key={link.label}>
-                <a href={link.href} target="_blank" rel="noopener noreferrer" className="site-button site-button-secondary">
-                  {link.label}
-                  <ArrowUpRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                  <span className="sr-only"> (nouvel onglet)</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          ) : (
+            <EmptyList>Le profil n&apos;est pas encore renseigné.</EmptyList>
+          )}
+          <MoreButton href="/profil" context="profil complet" />
         </div>
+        <NetworkPortrait photo={profile.photo} className="mx-auto w-full max-w-[21rem] self-center sm:max-w-[27rem] lg:-mt-44 lg:max-w-[34rem]">
+          <div data-reveal data-kind="cut" data-glint className="site-cut relative aspect-[4/5] overflow-hidden bg-white">
+            <SiteImage
+              image={profile.photo}
+              alt={profile.fullName ? `Portrait de ${profile.fullName}` : ""}
+              seed="portrait"
+              sizes="(min-width: 1024px) 400px, 80vw"
+              className="grayscale"
+            />
+          </div>
+        </NetworkPortrait>
       </div>
-
-      <MoreButton href="/profil" context="profil complet" />
     </section>
   );
 }
@@ -157,68 +88,49 @@ export function AboutSection({
 // Projets
 // ---------------------------------------------------------------------------
 
-function TechChip({ name, icon }: { name: string; icon: SiteImageData }) {
-  return (
-    <span className="site-chip bg-white">
-      <span className="relative size-4 shrink-0 overflow-hidden rounded-sm">
-        <SiteImage image={icon} alt="" sizes="16px" className="object-contain" />
-      </span>
-      {name}
-    </span>
-  );
-}
-
-export function ProjectsSection({ index, projects }: { index: number; projects: PublicProject[] }) {
+/**
+ * Bloc noir : fond au bord supérieur taillé, projets en panneaux
+ * qui se posent l'un sur l'autre au défilement (grands écrans).
+ */
+export function ProjectsSection({ projects }: { projects: PublicProject[] }) {
   const shown = projects.slice(0, PREVIEW.projects);
+  const scope = { "--timelines": shown.map((_, index) => `--panel-${index}`).join(", ") || "none" } as CSSProperties;
   return (
-    <section id="projets" aria-labelledby="projets-title" className="site-shell mt-28 sm:mt-40">
-      <SectionHeading
-        id="projets"
-        index={index}
-        title="Projets"
-        intro={projects.length > 0 ? `${plural(projects.length, "projet publié", "projets publiés")}, de l'idée à la mise en ligne.` : undefined}
-      />
-      {shown.length === 0 ? (
-        <EmptySection>Aucun projet publié pour le moment.</EmptySection>
-      ) : (
-        <>
-          <ol className="mt-12 border-t border-ink sm:mt-16">
-            {shown.map((project, position) => (
-              <li key={project.slug} data-reveal data-from={position % 2 === 0 ? "left" : "right"}>
-                <Link
-                  href={`/projets/${project.slug}`}
-                  className="group grid gap-6 border-b border-ink py-8 sm:py-10 lg:grid-cols-[7rem_minmax(0,1fr)_22rem] lg:items-center lg:gap-10"
+    <section id="projets" aria-labelledby="projets-title" className="site-obsidian site-dark relative z-[3] mt-28 text-white sm:mt-44">
+      <div data-network-cover className="site-shell pb-28 pt-24 sm:pb-44 sm:pt-32">
+        <Heading id="projets-title" text="Projets" className={HEADING_SIZE} />
+        {shown.length === 0 ? (
+          <p className="mt-10 border-t border-white/20 py-10 text-xl text-ash sm:text-2xl">Aucun projet publié pour le moment.</p>
+        ) : (
+          <>
+            <ol className="site-panels mt-12 grid gap-6 sm:mt-20" style={scope}>
+              {shown.map((project, index) => (
+                <li
+                  key={project.slug}
+                  className="site-panel"
+                  style={{ "--index": index, "--self": `--panel-${index}`, "--next": index < shown.length - 1 ? `--panel-${index + 1}` : "none" } as CSSProperties}
                 >
-                  <span aria-hidden="true" className="site-wide site-outline text-5xl leading-none lg:text-6xl">
-                    {String(position + 1).padStart(2, "0")}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="site-wide site-nudge block text-2xl leading-[1.05] sm:text-4xl [overflow-wrap:anywhere]">{project.title}</span>
-                    <span className="mt-4 line-clamp-3 block max-w-2xl leading-relaxed text-muted">{project.description}</span>
-                    {project.technologies.length > 0 ? (
-                      <span className="mt-5 flex flex-wrap gap-2">
-                        {project.technologies.slice(0, 6).map((technology) => (
-                          <TechChip key={technology.name} name={technology.name} icon={technology.icon} />
-                        ))}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className="site-card-face site-lift block aspect-[4/3] w-full"
-                    style={{ "--tilt": `${position % 2 === 0 ? 2 : -2}deg` } as CSSProperties}
-                  >
-                    <SiteImage image={project.image} alt="" sizes="(min-width: 1024px) 352px, 100vw" />
-                    <span className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full bg-paper">
-                      <ArrowUpRight aria-hidden="true" className="size-5" strokeWidth={1.75} />
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <MoreButton href="/projets" context="tous les projets" summary={`${shown.length} sur ${plural(projects.length, "projet")}`} />
-        </>
-      )}
+                  <Link href={`/projets/${project.slug}`} data-glint className="site-panel-face group">
+                    <div className="flex min-w-0 flex-col p-6 sm:p-10 lg:justify-between lg:p-12">
+                      <div>
+                        <h3 className="site-title text-[clamp(1.8rem,3.5vw,3.3rem)] [overflow-wrap:anywhere]">
+                          <span className="site-underline">{project.title}</span>
+                        </h3>
+                        <p className="mt-5 line-clamp-4 max-w-[52ch] text-ash sm:text-lg">{project.description}</p>
+                      </div>
+                      <TechList technologies={project.technologies.slice(0, 6)} className="mt-8" />
+                    </div>
+                    <div className="relative min-h-56 overflow-hidden max-lg:order-first max-lg:aspect-[16/10]">
+                      <SiteImage image={project.image} alt="" seed={project.slug} sizes="(min-width: 1024px) 55vw, 100vw" className="site-zoom object-left-top" />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            <MoreButton href="/projets" context="tous les projets" summary={`${shown.length} sur ${plural(projects.length, "projet")}`} light />
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -227,64 +139,28 @@ export function ProjectsSection({ index, projects }: { index: number; projects: 
 // Parcours
 // ---------------------------------------------------------------------------
 
-export function JourneySection({ index, educations }: { index: number; educations: PublicEducation[] }) {
+export function JourneySection({ educations }: { educations: PublicEducation[] }) {
   const shown = educations.slice(0, PREVIEW.educations);
   return (
-    <section id="parcours" aria-labelledby="parcours-title" className="site-shell mt-28 sm:mt-40">
-      <SectionHeading id="parcours" index={index} title="Parcours" />
-      {shown.length === 0 ? (
-        <EmptySection>Aucune formation renseignée pour le moment.</EmptySection>
-      ) : (
-        <>
-          <ol data-reveal className="relative mt-12 sm:mt-16">
-            <span aria-hidden="true" className="site-timeline-line absolute bottom-3 left-[7px] top-3 w-px bg-ink sm:left-[13.5rem]" />
-            {shown.map((education, position) => (
-              <li
-                key={`${education.title}-${education.startDate.toISOString()}`}
-                data-reveal
-                style={order(position)}
-                className="relative grid gap-3 pb-12 pl-9 last:pb-0 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-12 sm:pl-0"
-              >
-                <span
-                  aria-hidden="true"
-                  className="site-timeline-dot absolute left-0 top-1 size-3.5 rounded-full bg-signal ring-4 ring-paper sm:left-[calc(13.5rem-7px)]"
-                />
-                <p className="site-wide text-sm leading-snug">
-                  {formatMonth(education.startDate)}
-                  <span aria-hidden="true"> → </span>
-                  <span className="sr-only"> à </span>
-                  {education.endDate ? formatMonth(education.endDate) : "en cours"}
-                </p>
-                <div className="min-w-0">
-                  <h3 className="site-wide text-xl leading-tight sm:text-2xl [overflow-wrap:anywhere]">{education.title}</h3>
-                  <p className="mt-2 font-semibold">
-                    {education.institution}
-                    <span className="text-muted"> · {education.location}</span>
-                  </p>
-                  {education.honors || education.grade ? (
-                    <p className="mt-2 text-sm font-bold uppercase tracking-[0.06em]">
-                      {[education.honors ? `Mention ${education.honors}` : null, education.grade ? `Moyenne ${formatGrade(education.grade)}/20` : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  ) : null}
-                  <p className="mt-3 line-clamp-3 whitespace-pre-line leading-relaxed text-muted">{education.description}</p>
-                  {education.skills.length > 0 ? (
-                    <ul aria-label="Compétences acquises" className="mt-4 flex flex-wrap gap-2">
-                      {education.skills.slice(0, 5).map((skill) => (
-                        <li key={skill.name} className="site-chip">
-                          {skill.name}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ol>
-          <MoreButton href="/formations" context="toutes les formations" summary={`${shown.length} sur ${plural(educations.length, "formation")}`} />
-        </>
-      )}
+    <section id="parcours" aria-labelledby="parcours-title" className="site-shell relative !scroll-mt-0 pt-24 sm:!scroll-mt-[-3rem] sm:pt-36">
+      <div className="relative flex min-h-[70vw] items-start sm:min-h-[24rem] sm:items-end lg:min-h-[30rem]">
+        <NetworkSlot formation="sequence" className="absolute bottom-0 right-0 h-[56vw] w-[80vw] sm:h-full sm:w-[46%]" />
+        <Heading id="parcours-title" text="Parcours" className={HEADING_SIZE} />
+      </div>
+      <div className="relative z-[2] mt-6 sm:mt-14">
+        {shown.length === 0 ? (
+          <EmptyList>Aucune formation renseignée pour le moment.</EmptyList>
+        ) : (
+          <>
+            <ol>
+              {shown.map((education) => (
+                <EducationEntry key={`${education.title}-${education.startDate.toISOString()}`} education={education} as="h3" />
+              ))}
+            </ol>
+            <MoreButton href="/formations" context="toutes les formations" summary={`${shown.length} sur ${plural(educations.length, "formation")}`} />
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -294,64 +170,51 @@ export function JourneySection({ index, educations }: { index: number; education
 // ---------------------------------------------------------------------------
 
 /**
- * Aperçu des compétences : seulement la grille des icônes de la stack. La
- * liste des compétences n'est affichée que sur la page complète
+ * Les technologies en orbite autour du réseau : l'anneau tourne avec le
+ * défilement. La liste des compétences n'est affichée que sur la page complète
  * (`/competences`), atteinte par « Voir plus ».
  */
-export function SkillsSection({
-  index,
-  skillCount,
-  technologies,
-}: {
-  index: number;
-  skillCount: number;
-  technologies: { name: string; icon: SiteImageData }[];
-}) {
-  const shownTechnologies = technologies.slice(0, PREVIEW.technologies);
+export function SkillsSection({ skillCount, technologies }: { skillCount: number; technologies: { name: string; icon: SiteImageData }[] }) {
+  const shown = technologies.slice(0, PREVIEW.technologies);
   const empty = skillCount === 0 && technologies.length === 0;
   return (
-    <section id="competences" aria-labelledby="competences-title" className="site-shell mt-28 sm:mt-40">
-      <SectionHeading id="competences" index={index} title="Compétences" />
+    <section id="competences" aria-labelledby="competences-title" className="site-shell relative !scroll-mt-[-1rem] pt-32 sm:!scroll-mt-[-6rem] sm:pt-52">
+      <Heading id="competences-title" text="Compétences" className="text-[clamp(2.9rem,10.5vw,9.5rem)]" />
       {empty ? (
-        <EmptySection>Aucune compétence renseignée pour le moment.</EmptySection>
+        <EmptyList className="relative z-[2] mt-12">Aucune compétence renseignée pour le moment.</EmptyList>
       ) : (
         <>
-          <div className="mt-12 sm:mt-16">
-            <h3 data-reveal className="site-eyebrow">
-              Stack technique
-            </h3>
-            {shownTechnologies.length > 0 ? (
-              <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                {shownTechnologies.map((technology, position) => (
-                  <li
-                    key={technology.name}
-                    data-reveal
-                    style={order(position % 6)}
-                    className="flex items-center gap-3 rounded-[1.25rem] bg-white p-4"
-                  >
-                    <span className="relative size-9 shrink-0">
-                      <SiteImage image={technology.icon} alt="" sizes="36px" className="object-contain" />
+          {shown.length > 0 ? (
+            <div className="site-orbit relative mx-auto mt-10 sm:mt-14">
+              <NetworkSlot formation="mesh" className="absolute left-1/2 top-1/2 h-[46%] w-[60%] -translate-x-1/2 -translate-y-1/2" />
+              <ul aria-label="Technologies" className="absolute inset-0" style={{ "--count": shown.length } as CSSProperties}>
+                {shown.map((technology, index) => (
+                  <li key={technology.name} className="site-orbit-item" style={{ "--index": index } as CSSProperties}>
+                    <span className="site-orbit-disc">
+                      <span className="relative block size-full">
+                        <SiteImage image={technology.icon} alt="" sizes="64px" className="object-contain" />
+                      </span>
                     </span>
-                    <span className="min-w-0 text-sm font-bold [overflow-wrap:anywhere]">{technology.name}</span>
+                    <span className="font-semibold">{technology.name}</span>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p data-reveal className="mt-5 text-muted">
-                La stack technique n&apos;est pas encore renseignée.
-              </p>
-            )}
+            </div>
+          ) : (
+            <EmptyList className="relative z-[2] mt-12">La stack technique n&apos;est pas encore renseignée.</EmptyList>
+          )}
+          <div className="relative z-[2]">
+            <MoreButton
+              href="/competences"
+              context="toutes les compétences et la stack technique"
+              summary={[
+                technologies.length > 0 ? `${shown.length} sur ${plural(technologies.length, "technologie")}` : null,
+                skillCount > 0 ? plural(skillCount, "compétence") : null,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            />
           </div>
-          <MoreButton
-            href="/competences"
-            context="toutes les compétences et la stack technique"
-            summary={[
-              technologies.length > 0 ? `${shownTechnologies.length} sur ${plural(technologies.length, "technologie")}` : null,
-              skillCount > 0 ? plural(skillCount, "compétence") : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          />
         </>
       )}
     </section>
@@ -362,44 +225,28 @@ export function SkillsSection({
 // Articles
 // ---------------------------------------------------------------------------
 
-export function ArticlesSection({ index, articles }: { index: number; articles: PublicArticleSummary[] }) {
+export function ArticlesSection({ articles }: { articles: PublicArticleSummary[] }) {
   const shown = articles.slice(0, PREVIEW.articles);
   return (
-    <section id="articles" aria-labelledby="articles-title" className="site-shell mt-28 sm:mt-40">
-      <SectionHeading id="articles" index={index} title="Articles" />
-      {shown.length === 0 ? (
-        <EmptySection>Aucun article publié pour le moment.</EmptySection>
-      ) : (
-        <>
-          <ul className="mt-12 grid gap-10 sm:mt-16 md:grid-cols-3 md:gap-8">
-            {shown.map((article, position) => (
-              <li key={article.slug} data-reveal style={order(position)}>
-                <Link href={`/articles/${article.slug}`} className="group block rounded-[1.25rem]">
-                  <span
-                    className="site-card-face site-lift block aspect-[16/11]"
-                    style={{ "--tilt": `${position % 2 === 0 ? -1.5 : 1.5}deg` } as CSSProperties}
-                  >
-                    <SiteImage image={article.cover} alt="" sizes="(min-width: 768px) 33vw, 100vw" />
-                  </span>
-                  <span className="mt-5 block">
-                    {article.category ? <span className="site-eyebrow block">{article.category}</span> : null}
-                    <span className="site-wide site-nudge mt-2 block text-xl leading-tight [overflow-wrap:anywhere]">{article.title}</span>
-                    <span className="mt-2 block text-sm text-muted">
-                      Publié le <time dateTime={article.publishedAt.toISOString()}>{formatDay(article.publishedAt)}</time>
-                      {article.updatedAt ? (
-                        <>
-                          {" · "}mis à jour le <time dateTime={article.updatedAt.toISOString()}>{formatDay(article.updatedAt)}</time>
-                        </>
-                      ) : null}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <MoreButton href="/articles" context="tous les articles" summary={`${shown.length} sur ${plural(articles.length, "article")}`} />
-        </>
-      )}
+    <section id="articles" aria-labelledby="articles-title" className="site-shell relative !scroll-mt-[-1rem] pt-32 sm:!scroll-mt-[-6rem] sm:pt-52">
+      <div className="relative flex min-h-[64vw] items-start sm:min-h-[22rem] sm:items-end lg:min-h-[27rem]">
+        <NetworkSlot formation="attention" className="absolute bottom-0 right-0 h-[48vw] w-[72vw] sm:h-full sm:w-[42%]" />
+        <Heading id="articles-title" text="Articles" className={HEADING_SIZE} />
+      </div>
+      <div className="relative z-[2] mt-6 sm:mt-14">
+        {shown.length === 0 ? (
+          <EmptyList>Aucun article publié pour le moment.</EmptyList>
+        ) : (
+          <>
+            <ul>
+              {shown.map((article) => (
+                <ArticleRow key={article.slug} article={article} as="h3" />
+              ))}
+            </ul>
+            <MoreButton href="/articles" context="tous les articles" summary={`${shown.length} sur ${plural(articles.length, "article")}`} />
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -408,40 +255,42 @@ export function ArticlesSection({ index, articles }: { index: number; articles: 
 // Contact
 // ---------------------------------------------------------------------------
 
-export function ContactSection({ index, profile }: { index: number; profile: PublicProfile }) {
-  const links = externalLinks(profile);
+export function ContactSection({ profile }: { profile: PublicProfile }) {
+  const links = profileLinks(profile);
   return (
-    <section id="contact" aria-labelledby="contact-title" className="site-shell mt-28 sm:mt-40">
-      <div className="site-dark relative overflow-hidden rounded-[2rem] bg-ink px-5 py-12 text-paper sm:px-12 sm:py-20">
-        <SectionHeading id="contact" index={index} title="Contact" dark />
-        <p data-reveal className="mt-10 max-w-2xl text-2xl font-semibold leading-snug sm:text-3xl">
-          Un projet, une question ou une opportunité : écrivez-moi.
-        </p>
-        {profile.email ? (
-          <a
-            data-reveal
-            style={order(1)}
-            href={`mailto:${profile.email}`}
-            className="site-wide mt-8 inline-flex min-h-11 items-center gap-3 text-[0.95rem] underline decoration-1 underline-offset-[0.25em] sm:text-3xl lg:text-4xl [overflow-wrap:anywhere]"
-          >
-            {profile.email}
-            <ArrowUpRight aria-hidden="true" className="size-6 shrink-0 sm:size-9" strokeWidth={1.5} />
-          </a>
-        ) : null}
-        {links.length > 0 ? (
-          <ul data-reveal style={order(2)} className="mt-10 flex flex-wrap gap-3">
-            {links.map((link) => (
-              <li key={link.label}>
-                <a href={link.href} target="_blank" rel="noopener noreferrer" className="site-button border-paper bg-transparent text-paper">
-                  {link.label === "Voir le CV" ? <Download aria-hidden="true" className="size-4" strokeWidth={1.75} /> : null}
-                  {link.label}
-                  <ArrowUpRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                  <span className="sr-only"> (nouvel onglet)</span>
+    <section id="contact" aria-labelledby="contact-title" className="site-shell relative !scroll-mt-[-1rem] pt-32 sm:!scroll-mt-[-6rem] sm:pt-52">
+      <div className="relative flex flex-col max-lg:pt-[29rem] lg:min-h-[min(52rem,86svh)] lg:justify-center">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[26rem] lg:inset-y-0 lg:left-auto lg:right-0 lg:h-full lg:w-[50%]">
+          <NetworkSlot formation="model" className="absolute inset-0" />
+        </div>
+        <Heading id="contact-title" text="Contact" className={HEADING_SIZE} />
+        <div className="relative z-[2] mt-8">
+          <p className="max-w-[26ch] text-2xl leading-snug sm:text-3xl">Un projet, une question ou une opportunité : écrivez-moi.</p>
+          {profile.email ? (
+            <>
+              <p className="mt-8">
+                <a href={`mailto:${profile.email}`} className="group site-title inline-block py-1 text-[clamp(1.15rem,2.6vw,2.3rem)] [overflow-wrap:anywhere]">
+                  <span className="site-underline site-underline-on">{profile.email}</span>
                 </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-4">
+                <CopyEmail email={profile.email} />
+              </div>
+            </>
+          ) : null}
+          {links.length > 0 ? (
+            <ul className="mt-8 flex flex-wrap gap-x-8">
+              {links.map((link) => (
+                <li key={link.label}>
+                  <a href={link.href} target="_blank" rel="noopener noreferrer" className="site-nav-link inline-flex min-h-11 items-center text-lg">
+                    {link.label}
+                    <span className="sr-only"> (nouvel onglet)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </div>
     </section>
   );

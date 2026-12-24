@@ -37,7 +37,7 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 
 - **Un seul endroit pour le contenu** : la base PostgreSQL. Le site public ne contient aucune donnée écrite en dur et ne lit aucun fichier local à l'exécution.
 - **Mise à jour immédiate** : chaque modification faite dans l'admin invalide les pages publiques concernées ; les pages restent en cache le reste du temps (une heure au plus).
-- **Images** sur Supabase Storage ; quand une image manque, le site affiche une image neutre par défaut.
+- **Images** sur Supabase Storage ; quand une image manque, le site affiche un dessin de réseau de neurones propre à chaque contenu.
 - **Responsive** (mobile, tablette, desktop), **accessible au clavier**, mouvements désactivés pour qui le demande (`prefers-reduced-motion`).
 
 ---
@@ -50,8 +50,8 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 
 | Section | Ancre | Aperçu | Page complète (« Voir plus ») |
 | ------- | ----- | ------ | ----------------------------- |
-| Grand titre | — | Titre professionnel du profil (repli : « Portfolio »), éventail de cartes (photo au centre, projets autour), anneau de texte | — |
-| À propos | `/#a-propos` | Photo, bio, liens | `/profil` |
+| Grand titre | — | Titre professionnel du profil (repli : « Portfolio ») de part et d'autre du réseau de neurones, photo et bio, nombre de projets publiés, dernier projet | — |
+| À propos | `/#a-propos` | Photo, texte « À propos » (la bio, s'il est vide) | `/profil` |
 | Projets | `/#projets` | 3 projets publiés | `/projets`, puis `/projets/[slug]` |
 | Parcours | `/#parcours` | 2 formations | `/formations` |
 | Compétences | `/#competences` | 6 technologies de la stack (la liste des compétences n'est que sur la page complète) | `/competences` |
@@ -63,7 +63,9 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 - **Articles** : Markdown rendu côté serveur (`react-markdown`, `remark-gfm`), désinfecté (`rehype-sanitize`), code coloré (`rehype-highlight`), dates « Publié le » et « Mis à jour le ».
 - **Projets** : liens ordonnés (site, dépôts), technologies avec icônes, collaborateurs GitHub (nom et avatar).
 - **SEO** : métadonnées et Open Graph par page, `sitemap.xml` (projets et articles publiés), `robots.txt` (l'admin est exclue), page 404 dédiée.
-- **Mouvement** : lettres du titre, révélations au défilement, bloc rouge, ouverture de l'éventail, inclinaison des cartes au survol, anneau qui tourne lentement. Tout est fait en CSS, sans bibliothèque. Le contenu reste visible sans JavaScript.
+- **Réseau de neurones 3D** : 16 000 neurones environ reliés par des milliers de fibres, calculés par la carte graphique (WebGL2, sans bibliothèque). L'accueil s'ouvre sur un **cerveau**, dont les neurones suivent les plis ; un signal part du tronc cérébral et gagne toute l'écorce. Le **titre professionnel** du profil fait partie du réseau : ses lettres sont écrites en neurones, reliées au cerveau par des fibres, et le signal les traverse à chaque passage (le texte reste dans la page pour les moteurs de recherche, les lecteurs d'écran et les navigateurs sans WebGL). Au défilement et d'une page à l'autre, les mêmes neurones se recâblent en une autre architecture : portrait (à propos), convolution (projets), séquence (parcours), sphère et graphe (compétences), attention (articles), couches (contact), réseau débranché (404). Dans « À propos » et sur `/profil`, ils **redessinent la photo du profil** : le visage en pointillé, le costume en lignes, la monture des lunettes neurone par neurone. Le dessin est calculé dans le navigateur à partir de la photo saisie dans l'admin (la changer suffit, rien n'est envoyé ailleurs) ; la vraie photo reste affichée sans WebGL, sans JavaScript ou si elle ne peut pas être lue. Une photo de buste, de face, sur un fond uni donne le meilleur résultat. Le pointeur active et écarte les neurones, un clic lance un nouveau signal. Sans WebGL ou sans JavaScript, une image fixe le remplace (`public/defaults/network.webp`).
+- **Défilement lissé** : molette et ancres (`components/site/SmoothScroll.tsx`), calculé dans la même image que le réseau pour que les deux restent synchrones. Doigt, clavier et barre de défilement gardent le comportement du navigateur ; rien n'est lissé si le visiteur demande moins d'animations.
+- **Mouvement** : titres révélés mot à mot, cadres taillés qui s'ouvrent, projets en panneaux empilés, technologies en orbite, reflet sous le pointeur. En CSS, sans bibliothèque. Le contenu reste visible sans JavaScript, et tout est fixe sous `prefers-reduced-motion`.
 
 **Visibilité** : un article n'apparaît que s'il est **publié**, et dans sa **version publiée** (un brouillon répond 404). Un projet n'apparaît que s'il est publié.
 
@@ -99,7 +101,8 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 | Framework | Next.js 16 (App Router), React 19 |
 | Langage | TypeScript strict |
 | Styles | Tailwind CSS 4 (thèmes déclarés en CSS avec `@theme`, sans `tailwind.config`) |
-| Polices | Archivo (site public, axe de largeur), Outfit (admin), via `next/font` |
+| Polices | Geologica (site public, axe `SHRP`), Outfit (admin), via `next/font` |
+| 3D (site public) | WebGL2 natif, sans bibliothèque (`components/site/network/`) |
 | Base de données | PostgreSQL ; Prisma 7 (migrations versionnées, adaptateur `@prisma/adapter-pg`) |
 | Fichiers | Supabase Storage |
 | Validation | Zod 4 |
@@ -149,7 +152,8 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 │   ├── robots.ts, sitemap.ts      # SEO
 │   ├── api/visites/route.ts       # Compteur de visites (POST, écriture seule)
 │   ├── (site)/                    # Site public
-│   │   ├── layout.tsx, site.css   # Police Archivo, thème et mouvement du site
+│   │   ├── layout.tsx, site.css   # Police Geologica, thème et mouvement du site
+│   │   ├── icon.svg               # Icône d'onglet du site public (l'admin garde app/icon.svg)
 │   │   ├── page.tsx               # Accueil en une page
 │   │   ├── projets/, articles/    # Listes et pages de détail ([slug])
 │   │   ├── formations/, competences/, profil/
@@ -161,7 +165,8 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 │                                  # competences, stack, compte (+ actions.ts par section)
 ├── components/
 │   ├── admin/                     # Composants de l'admin (Button, Field, DataTable, TopNav…)
-│   └── site/                      # Composants du site (HomeHero, BigTitle, Cards, home/Sections…)
+│   └── site/                      # Composants du site (HomeHero, PageHero, Cards, home/Sections…)
+│       └── network/               # Réseau 3D : cerveau, formations, titre, portrait, worker, rendu WebGL2
 ├── lib/
 │   ├── auth/                      # Sessions, connexion, jetons, mots de passe, limitation
 │   ├── articles/                  # Brouillon, publication, abandon, suppression
@@ -182,7 +187,8 @@ Portfolio personnel en **Next.js 16**, avec un **site public** lu entièrement d
 │   ├── send-test-mail.ts          # E-mails de test en SMTP réel
 │   └── ts-resolve-hook.mjs        # Exécution des scripts TypeScript par Node 24 (alias @/ compris)
 ├── public/
-│   ├── defaults/image.svg         # Image par défaut unique
+│   ├── defaults/image.svg         # Image par défaut (partage, données structurées)
+│   ├── defaults/network.webp      # Réseau fixe, sans WebGL ou sans JavaScript
 │   └── favicon.svg
 ├── test/                          # Doublures (base, stockage), blocage du réseau
 ├── proxy.ts                       # Contrôle rapide des routes /admin
@@ -292,7 +298,9 @@ Les variables sont validées au démarrage (`lib/env-schema.ts`). Une erreur nom
 | Fichier | Pour quoi | Lu par |
 | ------- | --------- | ------ |
 | `.env` | Développement local : base locale `portfolio`, buckets `dev-*`, aucun e-mail envoyé | `pnpm dev`, `pnpm build`, `db:migrate`, `db:reset`, `db:seed`, `db:studio`, `storage:setup`, `mail:test` |
-| `.env.production` | Production : base Supabase, buckets de production, SMTP réel | Les commandes `*:prod` seulement |
+| `.env.production` | Production : base Supabase, buckets de production, SMTP réel | Les commandes `*:prod`, **et Next.js lui-même pendant `pnpm build` et `pnpm start`** (voir l'avertissement ci-dessous) |
+
+> **Attention** : Next.js charge automatiquement `.env.production` dès que `next build` ou `next start` tourne, et ce fichier l'emporte sur `.env`. Sur un poste où il existe, `pnpm build` lit donc la base de **production** (lecture seule : pré-rendu des pages). `pnpm dev` n'est pas concerné. Pour construire sur la base locale, les variables de `.env` doivent être chargées dans le processus avant Next.js (`process.loadEnvFile(".env")`).
 
 Les deux fichiers sont ignorés par Git ; seuls `.env.example` et `.env.production.example` (valeurs factices) sont commités. L'application en ligne lit les variables définies sur Vercel, pas ces fichiers.
 
@@ -443,21 +451,21 @@ Compteur interne, sans service tiers ni dépendance : le tableau de bord de l'ad
 
 | Rôle | Jeton | Couleur |
 | ---- | ----- | ------- |
-| Fond | `paper` | `#ececec` |
-| Texte, contours, focus | `ink` | `#0f0f10` |
-| Texte secondaire | `muted` | `#5f636a` |
-| Accent (bloc vertical, cartes) | `signal` | `#e0463a` |
-| Cartes et images | `tile` | `#dcdcdc` |
-| Filets décoratifs | `rule` | `#c4c4c8` |
-| Surfaces de lecture | `white` | `#ffffff` |
+| Fond | `mist` | `#eceef0` |
+| Texte, boutons, section « Projets » | `ink` | `#0a0b0d` |
+| Panneaux sur fond noir | `graphite` | `#1b1e22` |
+| Texte secondaire sur clair | `steel` | `#555b63` |
+| Texte secondaire sur noir | `ash` | `#a7adb5` |
+| Filets décoratifs | `chrome` | `#c3c8ce` |
+| Tuiles, cadres, texte sur noir | `white` | `#ffffff` |
 
-Titres en Archivo élargi (125 %, graisse 800, capitales). Le rouge n'est jamais utilisé pour du texte.
+Palette sans teinte : la couleur vient des contenus (images, icônes). Titres en Geologica très grasse, coins des cadres taillés.
 
 ### Administration (`app/admin/admin.css`)
 
 Fond `canvas` `#e7ebee`, panneau blanc, cartes `#f6f6f6`, texte et boutons principaux `ink` `#0f0f12`, texte secondaire `#5f636a`, bordures des champs `#8a8d93`, accents `lime` `#b8f25c` et `coral` `#f2725f`, erreurs `danger` `#b42318`. Statuts : « Publié » vert, « Brouillon » bleu, « Modifications en attente » rouge, toujours avec leur libellé écrit. Barre de navigation en pilule, sans logo.
 
-Dans les deux thèmes, les couleurs Tailwind par défaut sont désactivées (`--color-*: initial`) : seuls les jetons ci-dessus existent. Les animations n'utilisent que `transform` et `opacity`, sont déclarées sous `@media (prefers-reduced-motion: no-preference)` et ne masquent jamais un contenu sans JavaScript.
+Dans les deux thèmes, les couleurs Tailwind par défaut sont désactivées (`--color-*: initial`) : seuls les jetons ci-dessus existent. Les animations n'utilisent que `transform` et `opacity` (et, sur le site public, `clip-path` et l'angle de l'orbite), sont déclarées sous `@media (prefers-reduced-motion: no-preference)` et ne masquent jamais un contenu sans JavaScript.
 
 ---
 

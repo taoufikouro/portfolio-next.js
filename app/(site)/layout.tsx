@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Geologica } from "next/font/google";
 
+import { NetworkStage } from "@/components/site/network/NetworkStage";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { ScrollReveal } from "@/components/site/ScrollReveal";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { SiteMotion } from "@/components/site/SiteMotion";
+import { SmoothScroll } from "@/components/site/SmoothScroll";
 import { VisitTracker } from "@/components/site/VisitTracker";
 import { siteNameOf } from "@/lib/public/content";
 import { getPublicProfile } from "@/lib/public/queries";
@@ -12,13 +14,13 @@ import { absoluteUrl, openGraphImages, siteUrl } from "@/lib/public/site";
 import "./site.css";
 
 /**
- * Police du site public (E62) : Archivo, variable, axe de largeur compris
- * (`wdth` jusqu'à 125 %) pour les titres larges et gras ; servie par next/font.
+ * Police du site public : Geologica, variable, avec son axe de taille des
+ * angles (`SHRP`) pour les titres ; servie par next/font.
  */
-const archivo = Archivo({
+const geologica = Geologica({
   subsets: ["latin", "latin-ext"],
-  axes: ["wdth"],
-  variable: "--font-archivo",
+  axes: ["SHRP"],
+  variable: "--font-geologica",
   display: "swap",
 });
 
@@ -41,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#ececec",
+  themeColor: "#eceef0",
   colorScheme: "light",
 };
 
@@ -62,15 +64,19 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
     : null;
 
   return (
-    <div className={`site-root ${archivo.variable} min-h-dvh`}>
-      <div aria-hidden="true" className="site-progress" />
+    <div className={`site-root ${geologica.variable} min-h-dvh`}>
       <a href="#contenu" className="skip-link">
         Aller au contenu
       </a>
+      <NetworkStage />
+      <noscript>
+        <style>{".network-slot[data-network]{background-image:var(--network-image)}"}</style>
+      </noscript>
       <SiteHeader name={profile.fullName} />
       {children}
       <SiteFooter profile={profile} />
-      <ScrollReveal />
+      <SiteMotion />
+      <SmoothScroll />
       <VisitTracker />
       {person ? (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />

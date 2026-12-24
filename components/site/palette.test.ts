@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// Palette publique (E62) : contrastes WCAG AA mesurés sur les valeurs de `site.css`.
+// Palette publique : contrastes WCAG AA mesurés sur les valeurs de `site.css`.
 
 const css = readFileSync(join(process.cwd(), "app", "(site)", "site.css"), "utf8");
 
@@ -26,55 +26,48 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+const PALETTE = {
+  mist: "#eceef0",
+  white: "#ffffff",
+  chrome: "#c3c8ce",
+  steel: "#555b63",
+  ash: "#a7adb5",
+  graphite: "#1b1e22",
+  ink: "#0a0b0d",
+};
+
 describe("palette publique", () => {
-  it("valeurs finales", () => {
-    expect({
-      paper: token("paper"),
-      ink: token("ink"),
-      muted: token("muted"),
-      signal: token("signal"),
-      tile: token("tile"),
-      rule: token("rule"),
-      white: token("white"),
-    }).toEqual({
-      paper: "#ececec",
-      ink: "#0f0f10",
-      muted: "#5f636a",
-      signal: "#e0463a",
-      tile: "#dcdcdc",
-      rule: "#c4c4c8",
-      white: "#ffffff",
-    });
+  it("valeurs finales, et aucun autre jeton", () => {
+    const names = [...css.matchAll(/--color-([a-z]+):\s*#/g)].map((match) => match[1]);
+    expect(Object.fromEntries(names.map((name) => [name, token(name)]))).toEqual(PALETTE);
   });
 
   it("texte courant : au moins 4,5", () => {
     const pairs: [string, string][] = [
-      ["ink", "paper"],
-      ["muted", "paper"],
+      ["ink", "mist"],
+      ["steel", "mist"],
       ["ink", "white"],
-      ["muted", "white"],
-      ["ink", "tile"],
-      // Lettres pleines du titre et chiffres posés sur le bloc rouge.
-      ["ink", "signal"],
-      // Lien actif et bouton principal : texte clair sur fond noir.
-      ["paper", "ink"],
+      ["steel", "white"],
+      // Section « Projets », menu mobile, boutons et blocs de code.
+      ["white", "ink"],
+      ["mist", "ink"],
+      ["ash", "ink"],
+      ["white", "graphite"],
+      ["ash", "graphite"],
     ];
     for (const [text, background] of pairs) {
       expect(contrast(token(text), token(background)), `${text} sur ${background}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("éléments graphiques (focus, contours) : au moins 3", () => {
-    expect(contrast(token("ink"), token("paper"))).toBeGreaterThanOrEqual(3);
-    expect(contrast(token("ink"), token("signal"))).toBeGreaterThanOrEqual(3);
-    expect(contrast(token("signal"), token("paper"))).toBeGreaterThanOrEqual(3);
+  it("contour de focus : au moins 3 sur clair et sur noir", () => {
+    expect(contrast(token("ink"), token("mist"))).toBeGreaterThanOrEqual(3);
+    expect(contrast(token("white"), token("graphite"))).toBeGreaterThanOrEqual(3);
   });
 
-  it("combinaisons interdites, mesurées : texte secondaire sur carte grise ou sur rouge, texte rouge", () => {
-    expect(contrast(token("muted"), token("tile"))).toBeLessThan(4.5);
-    expect(contrast(token("muted"), token("signal"))).toBeLessThan(4.5);
-    expect(contrast(token("signal"), token("paper"))).toBeLessThan(4.5);
-    // Le rouge n'est jamais utilisé comme couleur de texte.
-    expect(/text-signal/.test(css)).toBe(false);
+  it("combinaisons interdites, mesurées : `ash` sur clair, `steel` sur noir, `chrome` en texte sur clair", () => {
+    expect(contrast(token("ash"), token("mist"))).toBeLessThan(4.5);
+    expect(contrast(token("steel"), token("ink"))).toBeLessThan(4.5);
+    expect(contrast(token("chrome"), token("mist"))).toBeLessThan(4.5);
   });
 });
